@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Traffic Simulation — Adaptive Signal Testbed</title>
+  <link rel="stylesheet" href="/src/styles/main.css" />
+</head>
+<body>
+  <div id="app" class="app-layout">
+    <!-- Left Control Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Simulation Control Panel">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <span class="dot red"></span>
+            <span class="dot yellow"></span>
+            <span class="dot green"></span>
+          </div>
+          <div>
+            <h1>TrafficSim 3D</h1>
+            <p class="subtitle">Adaptive Signal Testbed</p>
+          </div>
+        </div>
+        <button id="btn-camera-mode" class="btn btn-accent btn-sm" title="Fullscreen Camera Testing Mode (F)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          Camera Mode
+        </button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <!-- Simulation Playback -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Simulation</h2>
+            <span id="sim-status-badge" class="badge badge-running">Running</span>
+          </div>
+          <div class="btn-group three-col">
+            <button id="btn-start" class="btn btn-success" disabled>Start</button>
+            <button id="btn-pause" class="btn btn-warning">Pause</button>
+            <button id="btn-reset" class="btn btn-secondary">Reset</button>
+          </div>
+          <div class="stats-row">
+            <div class="stat-card">
+              <span class="stat-label">Vehicles</span>
+              <span id="stat-vehicles" class="stat-value">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Pedestrians</span>
+              <span id="stat-pedestrians" class="stat-value">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Elapsed</span>
+              <span id="stat-time" class="stat-value">00:00</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Traffic Signal Controls -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Traffic Signals</h2>
+            <div class="mode-toggle" role="group" aria-label="Signal control mode">
+              <button id="btn-mode-auto" class="mode-btn active">Auto</button>
+              <button id="btn-mode-manual" class="mode-btn">Manual</button>
+            </div>
+          </div>
+
+          <div class="signal-grid">
+            <div class="signal-row" data-direction="north">
+              <span class="dir-label"><span class="dir-tag">N</span> North</span>
+              <div class="signal-lamps">
+                <button class="lamp-btn red" data-dir="north" data-state="red" title="North Red" aria-label="North Red"></button>
+                <button class="lamp-btn yellow" data-dir="north" data-state="yellow" title="North Yellow" aria-label="North Yellow"></button>
+                <button class="lamp-btn green" data-dir="north" data-state="green" title="North Green" aria-label="North Green"></button>
+              </div>
+            </div>
+
+            <div class="signal-row" data-direction="south">
+              <span class="dir-label"><span class="dir-tag">S</span> South</span>
+              <div class="signal-lamps">
+                <button class="lamp-btn red" data-dir="south" data-state="red" title="South Red" aria-label="South Red"></button>
+                <button class="lamp-btn yellow" data-dir="south" data-state="yellow" title="South Yellow" aria-label="South Yellow"></button>
+                <button class="lamp-btn green" data-dir="south" data-state="green" title="South Green" aria-label="South Green"></button>
+              </div>
+            </div>
+
+            <div class="signal-row" data-direction="east">
+              <span class="dir-label"><span class="dir-tag">E</span> East</span>
+              <div class="signal-lamps">
+                <button class="lamp-btn red" data-dir="east" data-state="red" title="East Red" aria-label="East Red"></button>
+                <button class="lamp-btn yellow" data-dir="east" data-state="yellow" title="East Yellow" aria-label="East Yellow"></button>
+                <button class="lamp-btn green" data-dir="east" data-state="green" title="East Green" aria-label="East Green"></button>
+              </div>
+            </div>
+
+            <div class="signal-row" data-direction="west">
+              <span class="dir-label"><span class="dir-tag">W</span> West</span>
+              <div class="signal-lamps">
+                <button class="lamp-btn red" data-dir="west" data-state="red" title="West Red" aria-label="West Red"></button>
+                <button class="lamp-btn yellow" data-dir="west" data-state="yellow" title="West Yellow" aria-label="West Yellow"></button>
+                <button class="lamp-btn green" data-dir="west" data-state="green" title="West Green" aria-label="West Green"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-group three-col quick-phases">
+            <button id="btn-phase-ns" class="btn btn-secondary btn-xs">N-S Green</button>
+            <button id="btn-phase-ew" class="btn btn-secondary btn-xs">E-W Green</button>
+            <button id="btn-phase-allred" class="btn btn-secondary btn-xs">All Red</button>
+          </div>
+          <div class="phase-status-row">
+            <span class="phase-status-label">Phase</span>
+            <span id="signal-phase-badge" class="phase-pill">N-S Green</span>
+          </div>
+        </section>
+
+        <!-- Emergency Vehicle Control Panel -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Ambulance Control</h2>
+            <span id="ambulance-status-badge" class="badge badge-offline">Idle</span>
+          </div>
+
+          <div class="mode-toggle full-width" role="group" aria-label="Ambulance operating mode">
+            <button id="btn-em-normal" class="mode-btn active">Normal Mode</button>
+            <button id="btn-em-test" class="mode-btn">Emergency Test</button>
+          </div>
+
+          <div class="dir-selector" role="group" aria-label="Ambulance spawn direction">
+            <button class="dir-pick-btn active" data-dir="north">North</button>
+            <button class="dir-pick-btn" data-dir="south">South</button>
+            <button class="dir-pick-btn" data-dir="east">East</button>
+            <button class="dir-pick-btn" data-dir="west">West</button>
+          </div>
+
+          <div class="btn-group two-col">
+            <button id="btn-spawn-ambulance" class="btn btn-ambulance btn-sm">Spawn Ambulance</button>
+            <button id="btn-remove-ambulance" class="btn btn-secondary btn-sm" disabled>Remove Ambulance</button>
+          </div>
+
+          <p id="ambulance-status-text" class="helper-note">No active ambulance. Automatic spawning is disabled.</p>
+        </section>
+
+        <!-- Camera Controls -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Camera View</h2>
+            <button id="btn-cam-reset" class="link-btn">Reset</button>
+          </div>
+
+          <div class="btn-group three-col preset-row">
+            <button id="btn-cam-overhead" class="btn btn-primary btn-xs">Overhead AI</button>
+            <button id="btn-cam-iso" class="btn btn-secondary btn-xs">3D Isometric</button>
+            <button id="btn-cam-street" class="btn btn-secondary btn-xs">Street Angle</button>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="slider-zoom">Zoom Distance</label>
+                <span id="val-zoom" class="slider-val">62m</span>
+              </div>
+              <input id="slider-zoom" type="range" min="25" max="125" step="1" value="62" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="slider-rotation">Rotation (Yaw)</label>
+                <span id="val-rotation" class="slider-val">0°</span>
+              </div>
+              <input id="slider-rotation" type="range" min="-180" max="180" step="1" value="0" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="slider-angle">Tilt Angle</label>
+                <span id="val-angle" class="slider-val">1°</span>
+              </div>
+              <input id="slider-angle" type="range" min="1" max="80" step="1" value="1" />
+            </div>
+          </div>
+          <p class="helper-note">Mouse drag rotates, scroll zooms, right-drag pans.</p>
+        </section>
+
+        <!-- Traffic & Pedestrian Density -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Traffic Density</h2>
+            <div class="density-presets">
+              <button id="btn-density-low" class="link-btn">Light</button>
+              <span class="sep">·</span>
+              <button id="btn-density-med" class="link-btn">Normal</button>
+              <span class="sep">·</span>
+              <button id="btn-density-high" class="link-btn">Heavy</button>
+            </div>
+          </div>
+
+          <div class="density-tabs">
+            <button id="tab-vehicles" class="tab-btn active">Vehicles</button>
+            <button id="tab-pedestrians" class="tab-btn">Pedestrians</button>
+          </div>
+
+          <!-- Vehicle Density Sliders -->
+          <div id="density-vehicles-panel" class="slider-group">
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="veh-north"><span class="dir-tag">N</span> North Road</label>
+                <span id="val-veh-north" class="slider-val">55%</span>
+              </div>
+              <input id="veh-north" class="density-veh" data-dir="north" type="range" min="0" max="100" step="5" value="55" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="veh-south"><span class="dir-tag">S</span> South Road</label>
+                <span id="val-veh-south" class="slider-val">55%</span>
+              </div>
+              <input id="veh-south" class="density-veh" data-dir="south" type="range" min="0" max="100" step="5" value="55" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="veh-east"><span class="dir-tag">E</span> East Road</label>
+                <span id="val-veh-east" class="slider-val">50%</span>
+              </div>
+              <input id="veh-east" class="density-veh" data-dir="east" type="range" min="0" max="100" step="5" value="50" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="veh-west"><span class="dir-tag">W</span> West Road</label>
+                <span id="val-veh-west" class="slider-val">50%</span>
+              </div>
+              <input id="veh-west" class="density-veh" data-dir="west" type="range" min="0" max="100" step="5" value="50" />
+            </div>
+          </div>
+
+          <!-- Pedestrian Density Sliders -->
+          <div id="density-pedestrians-panel" class="slider-group hidden">
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="ped-north"><span class="dir-tag">N</span> North Crosswalk</label>
+                <span id="val-ped-north" class="slider-val">40%</span>
+              </div>
+              <input id="ped-north" class="density-ped" data-dir="north" type="range" min="0" max="100" step="5" value="40" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="ped-south"><span class="dir-tag">S</span> South Crosswalk</label>
+                <span id="val-ped-south" class="slider-val">40%</span>
+              </div>
+              <input id="ped-south" class="density-ped" data-dir="south" type="range" min="0" max="100" step="5" value="40" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="ped-east"><span class="dir-tag">E</span> East Crosswalk</label>
+                <span id="val-ped-east" class="slider-val">40%</span>
+              </div>
+              <input id="ped-east" class="density-ped" data-dir="east" type="range" min="0" max="100" step="5" value="40" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="ped-west"><span class="dir-tag">W</span> West Crosswalk</label>
+                <span id="val-ped-west" class="slider-val">40%</span>
+              </div>
+              <input id="ped-west" class="density-ped" data-dir="west" type="range" min="0" max="100" step="5" value="40" />
+            </div>
+          </div>
+        </section>
+
+        <!-- External Arduino WebSocket Interface -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Arduino WebSocket</h2>
+            <span id="ws-status-badge" class="badge badge-offline">Disconnected</span>
+          </div>
+          <div class="ws-input-row">
+            <input id="ws-url" type="text" value="ws://localhost:8765" placeholder="ws://localhost:8765" spellcheck="false" aria-label="WebSocket server URL" />
+            <button id="btn-ws-connect" class="btn btn-primary btn-sm">Connect</button>
+          </div>
+          <label class="checkbox-row">
+            <input id="ws-autoreconnect" type="checkbox" checked />
+            <span>Auto-reconnect on disconnect</span>
+          </label>
+          <div id="ws-log" class="ws-log">Ready for external JSON signal commands.</div>
+        </section>
+      </div>
+
+      <div class="sidebar-footer">
+        <span>Shortcuts: <kbd>Space</kbd> Pause · <kbd>R</kbd> Reset · <kbd>F</kbd> Camera Mode</span>
+      </div>
+    </aside>
+
+    <!-- Main 3D Viewport -->
+    <main id="viewport-container" class="viewport-container">
+      <div id="canvas-mount" class="canvas-mount"></div>
+
+      <!-- Subtle Compass Overlay (Hidden automatically in Fullscreen Camera Mode) -->
+      <div id="hud-compass" class="hud-compass" aria-hidden="true">
+        <span class="compass-n">N</span>
+        <span class="compass-e">E</span>
+        <span class="compass-s">S</span>
+        <span class="compass-w">W</span>
+        <div class="compass-ring"></div>
+      </div>
+
+      <!-- Brief Auto-Hiding Toast when Entering Fullscreen Camera Testing Mode -->
+      <div id="camera-mode-toast" class="camera-mode-toast" role="status" aria-live="polite">
+        Camera Testing Mode — Press <kbd>F</kbd> or <kbd>Esc</kbd> to return to dashboard
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

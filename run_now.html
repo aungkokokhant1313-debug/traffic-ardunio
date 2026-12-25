@@ -1,0 +1,3573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Traffic Simulation — Adaptive Signal Testbed</title>
+  <style>
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg-app: #0f141c;
+  --bg-sidebar: #141b26;
+  --bg-panel: #1b2432;
+  --bg-input: #101620;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.28);
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --accent: #38bdf8;
+  --accent-hover: #0ea5e9;
+  --green: #22c55e;
+  --yellow: #facc15;
+  --red: #ef4444;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --sidebar-width: 332px;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app-layout {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.sidebar {
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
+  height: 100vh;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  z-index: 20;
+  user-select: none;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(15, 20, 28, 0.65);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-icon {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: #0b0f16;
+  padding: 5px 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+}
+
+.brand-icon .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.brand-icon .dot.red { background: var(--red); box-shadow: 0 0 6px var(--red); }
+.brand-icon .dot.yellow { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+.brand-icon .dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+.brand h1 {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.brand .subtitle {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.sidebar-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sidebar-scroll::-webkit-scrollbar { width: 6px; }
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 3px;
+}
+
+.sidebar-footer {
+  padding: 9px 14px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  background: rgba(15, 20, 28, 0.55);
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: var(--text-primary);
+  background: #273244;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel-header h2 {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+
+.badge-running { background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
+.badge-paused { background: rgba(250, 204, 21, 0.16); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.35); }
+.badge-offline { background: rgba(148, 163, 184, 0.14); color: var(--text-secondary); border: 1px solid var(--border-subtle); }
+.badge-connecting { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+.badge-connected { background: rgba(34, 197, 94, 0.18); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); }
+.badge-error { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.08s ease;
+  color: var(--text-primary);
+}
+
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.btn-sm { padding: 6px 10px; font-size: 11.5px; }
+.btn-xs { padding: 5px 7px; font-size: 11px; }
+
+.btn-primary { background: #0284c7; border-color: #38bdf8; }
+.btn-primary:hover:not(:disabled) { background: #0369a1; }
+
+.btn-accent { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); }
+.btn-accent:hover:not(:disabled) { background: rgba(56, 189, 248, 0.28); color: #e0f2fe; }
+
+.btn-success { background: rgba(34, 197, 94, 0.2); color: #86efac; border-color: rgba(34, 197, 94, 0.45); }
+.btn-success:hover:not(:disabled) { background: rgba(34, 197, 94, 0.32); }
+
+.btn-warning { background: rgba(250, 204, 21, 0.18); color: #fde047; border-color: rgba(250, 204, 21, 0.4); }
+.btn-warning:hover:not(:disabled) { background: rgba(250, 204, 21, 0.28); }
+
+.btn-secondary { background: #243043; color: var(--text-primary); border-color: var(--border-subtle); }
+.btn-secondary:hover:not(:disabled) { background: #2e3d54; border-color: var(--border-strong); }
+
+.btn-danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
+.btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.32); }
+
+.btn-group.three-col {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.btn-group.two-col {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.btn-ambulance {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+.btn-ambulance:hover:not(:disabled) { background: rgba(239, 68, 68, 0.32); color: #fee2e2; }
+
+.btn-police {
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.45);
+}
+.btn-police:hover:not(:disabled) { background: rgba(59, 130, 246, 0.34); color: #dbeafe; }
+
+.select-input {
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+}
+.select-input:focus { border-color: var(--accent); }
+
+.mode-toggle.full-width { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+.mode-toggle.full-width .mode-btn { padding: 5px 6px; }
+.dir-selector { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.dir-pick-btn {
+  background: var(--bg-input); color: var(--text-secondary); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm); padding: 5px 4px; font-size: 11px; font-weight: 600; cursor: pointer;
+}
+.dir-pick-btn:hover { border-color: var(--border-strong); color: var(--text-primary); }
+.dir-pick-btn.active { background: rgba(239, 68, 68, 0.2); color: #fecaca; border-color: rgba(239, 68, 68, 0.55); }
+
+.phase-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+
+.phase-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.phase-pill.clearing {
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.4);
+  background: rgba(250, 204, 21, 0.12);
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0;
+}
+.link-btn:hover { text-decoration: underline; }
+.sep { color: var(--text-muted); margin: 0 3px; }
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.stat-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.stat-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.stat-value { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); margin-top: 2px; }
+
+.mode-toggle {
+  display: inline-flex;
+  background: var(--bg-input);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  border: 1px solid var(--border-subtle);
+}
+
+.mode-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.mode-btn.active { background: #0284c7; color: #ffffff; }
+
+.signal-grid { display: flex; flex-direction: column; gap: 6px; }
+.signal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+}
+
+.dir-label { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: var(--text-primary); font-size: 12px; }
+.dir-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: #253247;
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.signal-lamps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #090d14;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.lamp-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  opacity: 0.25;
+  transition: opacity 0.12s ease, transform 0.1s ease, box-shadow 0.15s ease;
+}
+.lamp-btn:hover { opacity: 0.72; transform: scale(1.08); }
+.lamp-btn.red { background: var(--red); }
+.lamp-btn.yellow { background: var(--yellow); }
+.lamp-btn.green { background: var(--green); }
+.lamp-btn.active { opacity: 1; border-color: rgba(255, 255, 255, 0.75); }
+.lamp-btn.red.active { box-shadow: 0 0 10px var(--red); }
+.lamp-btn.yellow.active { box-shadow: 0 0 10px var(--yellow); }
+.lamp-btn.green.active { box-shadow: 0 0 10px var(--green); }
+
+.slider-group { display: flex; flex-direction: column; gap: 8px; }
+.slider-row { display: flex; flex-direction: column; gap: 4px; }
+.slider-meta { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--text-secondary); }
+.slider-meta label { display: inline-flex; align-items: center; gap: 6px; }
+.slider-val { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text-primary); }
+
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  background: #273449;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #0f172a;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4);
+  cursor: pointer;
+}
+input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #0f172a;
+  cursor: pointer;
+}
+
+.helper-note { font-size: 11px; color: var(--text-muted); }
+
+.density-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: var(--bg-input);
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+}
+
+.tab-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.tab-btn.active { background: #26344a; color: var(--text-primary); }
+.hidden { display: none !important; }
+
+.ws-input-row { display: flex; gap: 6px; }
+.ws-input-row input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  outline: none;
+}
+.ws-input-row input[type='text']:focus { border-color: var(--accent); }
+.checkbox-row { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--text-secondary); cursor: pointer; }
+.ws-log {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 7px 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  max-height: 54px;
+  overflow-y: auto;
+  word-break: break-word;
+}
+
+.viewport-container { position: relative; flex: 1; height: 100vh; background: #1a2433; overflow: hidden; }
+.canvas-mount { width: 100%; height: 100%; }
+.canvas-mount canvas { display: block; width: 100% !important; height: 100% !important; }
+
+.hud-compass {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: rgba(15, 20, 28, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hud-compass span { position: absolute; font-size: 10px; font-weight: 700; color: #cbd5e1; }
+.hud-compass .compass-n { top: 4px; color: #f87171; }
+.hud-compass .compass-s { bottom: 4px; }
+.hud-compass .compass-e { right: 6px; }
+.hud-compass .compass-w { left: 6px; }
+.compass-ring { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid rgba(56, 189, 248, 0.6); }
+
+body.camera-testing-mode .sidebar,
+body.camera-testing-mode .hud-compass { display: none !important; }
+body.camera-testing-mode .viewport-container { width: 100vw; height: 100vh; }
+
+.camera-mode-toast {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: rgba(15, 20, 28, 0.88);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  z-index: 50;
+}
+.camera-mode-toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.load-error {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 20, 28, 0.92);
+  color: #f8fafc;
+  padding: 24px;
+  text-align: center;
+  z-index: 99;
+}
+.load-error.visible { display: flex; }
+.load-error-box {
+  max-width: 460px;
+  background: #1b2432;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-radius: 12px;
+  padding: 20px;
+  line-height: 1.5;
+}
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app" class="app-layout">
+    <aside id="sidebar" class="sidebar" aria-label="Simulation Control Panel">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <span class="dot red"></span>
+            <span class="dot yellow"></span>
+            <span class="dot green"></span>
+          </div>
+          <div>
+            <h1>TrafficSim 3D</h1>
+            <p class="subtitle">Adaptive Signal Testbed</p>
+          </div>
+        </div>
+        <button id="btn-camera-mode" class="btn btn-accent btn-sm" title="Fullscreen Camera Testing Mode (F)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          Camera Mode
+        </button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Simulation</h2>
+            <span id="sim-status-badge" class="badge badge-running">Running</span>
+          </div>
+          <div class="btn-group three-col">
+            <button id="btn-start" class="btn btn-success" disabled>Start</button>
+            <button id="btn-pause" class="btn btn-warning">Pause</button>
+            <button id="btn-reset" class="btn btn-secondary">Reset</button>
+          </div>
+          <div class="stats-row">
+            <div class="stat-card">
+              <span class="stat-label">Vehicles</span>
+              <span id="stat-vehicles" class="stat-value">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Pedestrians</span>
+              <span id="stat-pedestrians" class="stat-value">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Elapsed</span>
+              <span id="stat-time" class="stat-value">00:00</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Traffic Signals</h2>
+            <div class="mode-toggle" role="group" aria-label="Signal control mode">
+              <button id="btn-mode-auto" class="mode-btn active">Auto</button>
+              <button id="btn-mode-manual" class="mode-btn">Manual</button>
+            </div>
+          </div>
+
+          <div class="signal-grid">
+            <div class="signal-row" data-direction="north">
+              <span class="dir-label"><span class="dir-tag">N</span> North</span>
+              <div class="signal-lamps">
+                <button class="lamp-btn red" data-dir="north" data-state="red" title="North Red" aria-label="North Red"></button>
+                <button class="lamp-btn yellow" data-dir="north" data-state="yellow" title="North Yellow" aria-label="North Yellow"></button>
+                <button class="lamp-btn green" data-dir="north" data-state="green" title="North Green" aria-label="North Green"></button>
+              </div>
+            </div>
+            <div class="signal-row" data-direction="south">
+              <span class="dir-label"><span class="dir-tag">S</span> South</span>
+              <div class="signal-lamps">
+                <button class="lamp-btn red" data-dir="south" data-state="red" title="South Red" aria-label="South Red"></button>
+                <button class="lamp-btn yellow" data-dir="south" data-state="yellow" title="South Yellow" aria-label="South Yellow"></button>
+                <button class="lamp-btn green" data-dir="south" data-state="green" title="South Green" aria-label="South Green"></button>
+              </div>
+            </div>
+            <div class="signal-row" data-direction="east">
+              <span class="dir-label"><span class="dir-tag">E</span> East</span>
+              <div class="signal-lamps">
+                <button class="lamp-btn red" data-dir="east" data-state="red" title="East Red" aria-label="East Red"></button>
+                <button class="lamp-btn yellow" data-dir="east" data-state="yellow" title="East Yellow" aria-label="East Yellow"></button>
+                <button class="lamp-btn green" data-dir="east" data-state="green" title="East Green" aria-label="East Green"></button>
+              </div>
+            </div>
+            <div class="signal-row" data-direction="west">
+              <span class="dir-label"><span class="dir-tag">W</span> West</span>
+              <div class="signal-lamps">
+                <button class="lamp-btn red" data-dir="west" data-state="red" title="West Red" aria-label="West Red"></button>
+                <button class="lamp-btn yellow" data-dir="west" data-state="yellow" title="West Yellow" aria-label="West Yellow"></button>
+                <button class="lamp-btn green" data-dir="west" data-state="green" title="West Green" aria-label="West Green"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-group three-col quick-phases">
+            <button id="btn-phase-ns" class="btn btn-secondary btn-xs">N-S Green</button>
+            <button id="btn-phase-ew" class="btn btn-secondary btn-xs">E-W Green</button>
+            <button id="btn-phase-allred" class="btn btn-secondary btn-xs">All Red</button>
+          </div>
+          <div class="phase-status-row">
+            <span class="phase-status-label">Phase</span>
+            <span id="signal-phase-badge" class="phase-pill">N-S Green</span>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Ambulance Control</h2>
+            <span id="ambulance-status-badge" class="badge badge-offline">Idle</span>
+          </div>
+
+          <div class="mode-toggle full-width" role="group" aria-label="Ambulance operating mode">
+            <button id="btn-em-normal" class="mode-btn active">Normal Mode</button>
+            <button id="btn-em-test" class="mode-btn">Emergency Test</button>
+          </div>
+
+          <div class="dir-selector" role="group" aria-label="Ambulance spawn direction">
+            <button class="dir-pick-btn active" data-dir="north">North</button>
+            <button class="dir-pick-btn" data-dir="south">South</button>
+            <button class="dir-pick-btn" data-dir="east">East</button>
+            <button class="dir-pick-btn" data-dir="west">West</button>
+          </div>
+
+          <div class="btn-group two-col">
+            <button id="btn-spawn-ambulance" class="btn btn-ambulance btn-sm">Spawn Ambulance</button>
+            <button id="btn-remove-ambulance" class="btn btn-secondary btn-sm" disabled>Remove Ambulance</button>
+          </div>
+
+          <p id="ambulance-status-text" class="helper-note">No active ambulance. Automatic spawning is disabled.</p>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Camera View</h2>
+            <button id="btn-cam-reset" class="link-btn">Reset</button>
+          </div>
+
+          <div class="btn-group three-col preset-row">
+            <button id="btn-cam-overhead" class="btn btn-primary btn-xs">Overhead AI</button>
+            <button id="btn-cam-iso" class="btn btn-secondary btn-xs">3D Isometric</button>
+            <button id="btn-cam-street" class="btn btn-secondary btn-xs">Street Angle</button>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="slider-zoom">Zoom Distance</label>
+                <span id="val-zoom" class="slider-val">62m</span>
+              </div>
+              <input id="slider-zoom" type="range" min="25" max="125" step="1" value="62" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="slider-rotation">Rotation (Yaw)</label>
+                <span id="val-rotation" class="slider-val">0°</span>
+              </div>
+              <input id="slider-rotation" type="range" min="-180" max="180" step="1" value="0" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label for="slider-angle">Tilt Angle</label>
+                <span id="val-angle" class="slider-val">1°</span>
+              </div>
+              <input id="slider-angle" type="range" min="1" max="80" step="1" value="1" />
+            </div>
+          </div>
+          <p class="helper-note">Mouse drag rotates, scroll zooms, right-drag pans.</p>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Traffic Density</h2>
+            <div class="density-presets">
+              <button id="btn-density-low" class="link-btn">Light</button>
+              <span class="sep">·</span>
+              <button id="btn-density-med" class="link-btn">Normal</button>
+              <span class="sep">·</span>
+              <button id="btn-density-high" class="link-btn">Heavy</button>
+            </div>
+          </div>
+
+          <div class="density-tabs">
+            <button id="tab-vehicles" class="tab-btn active">Vehicles</button>
+            <button id="tab-pedestrians" class="tab-btn">Pedestrians</button>
+          </div>
+
+          <div id="density-vehicles-panel" class="slider-group">
+            <div class="slider-row">
+              <div class="slider-meta"><label for="veh-north"><span class="dir-tag">N</span> North Road</label><span id="val-veh-north" class="slider-val">55%</span></div>
+              <input id="veh-north" class="density-veh" data-dir="north" type="range" min="0" max="100" step="5" value="55" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta"><label for="veh-south"><span class="dir-tag">S</span> South Road</label><span id="val-veh-south" class="slider-val">55%</span></div>
+              <input id="veh-south" class="density-veh" data-dir="south" type="range" min="0" max="100" step="5" value="55" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta"><label for="veh-east"><span class="dir-tag">E</span> East Road</label><span id="val-veh-east" class="slider-val">50%</span></div>
+              <input id="veh-east" class="density-veh" data-dir="east" type="range" min="0" max="100" step="5" value="50" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta"><label for="veh-west"><span class="dir-tag">W</span> West Road</label><span id="val-veh-west" class="slider-val">50%</span></div>
+              <input id="veh-west" class="density-veh" data-dir="west" type="range" min="0" max="100" step="5" value="50" />
+            </div>
+          </div>
+
+          <div id="density-pedestrians-panel" class="slider-group hidden">
+            <div class="slider-row">
+              <div class="slider-meta"><label for="ped-north"><span class="dir-tag">N</span> North Crosswalk</label><span id="val-ped-north" class="slider-val">40%</span></div>
+              <input id="ped-north" class="density-ped" data-dir="north" type="range" min="0" max="100" step="5" value="40" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta"><label for="ped-south"><span class="dir-tag">S</span> South Crosswalk</label><span id="val-ped-south" class="slider-val">40%</span></div>
+              <input id="ped-south" class="density-ped" data-dir="south" type="range" min="0" max="100" step="5" value="40" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta"><label for="ped-east"><span class="dir-tag">E</span> East Crosswalk</label><span id="val-ped-east" class="slider-val">40%</span></div>
+              <input id="ped-east" class="density-ped" data-dir="east" type="range" min="0" max="100" step="5" value="40" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-meta"><label for="ped-west"><span class="dir-tag">W</span> West Crosswalk</label><span id="val-ped-west" class="slider-val">40%</span></div>
+              <input id="ped-west" class="density-ped" data-dir="west" type="range" min="0" max="100" step="5" value="40" />
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Arduino WebSocket</h2>
+            <span id="ws-status-badge" class="badge badge-offline">Disconnected</span>
+          </div>
+          <div class="ws-input-row">
+            <input id="ws-url" type="text" value="ws://localhost:8765" placeholder="ws://localhost:8765" spellcheck="false" aria-label="WebSocket server URL" />
+            <button id="btn-ws-connect" class="btn btn-primary btn-sm">Connect</button>
+          </div>
+          <label class="checkbox-row">
+            <input id="ws-autoreconnect" type="checkbox" checked />
+            <span>Auto-reconnect on disconnect</span>
+          </label>
+          <div id="ws-log" class="ws-log">Ready for external JSON signal commands.</div>
+        </section>
+      </div>
+
+      <div class="sidebar-footer">
+        <span>Shortcuts: <kbd>Space</kbd> Pause · <kbd>R</kbd> Reset · <kbd>F</kbd> Camera Mode</span>
+      </div>
+    </aside>
+
+    <main id="viewport-container" class="viewport-container">
+      <div id="canvas-mount" class="canvas-mount"></div>
+
+      <div id="hud-compass" class="hud-compass" aria-hidden="true">
+        <span class="compass-n">N</span>
+        <span class="compass-e">E</span>
+        <span class="compass-s">S</span>
+        <span class="compass-w">W</span>
+        <div class="compass-ring"></div>
+      </div>
+
+      <div id="camera-mode-toast" class="camera-mode-toast" role="status" aria-live="polite">
+        Camera Testing Mode — Press <kbd>F</kbd> or <kbd>Esc</kbd> to return to dashboard
+      </div>
+
+      <div id="load-error" class="load-error">
+        <div class="load-error-box">
+          <h3 style="margin-bottom:8px;color:#f87171;">Could Not Load 3D Engine</h3>
+          <p id="load-error-msg">Please ensure you are connected to the internet so Three.js can load from CDN, then refresh this page.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ============================================================
+// 1. PROCEDURAL CANVAS TEXTURES
+// ============================================================
+function createAsphaltTexture(repeatX = 1, repeatY = 1) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#2d3138';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 6500; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const v = 34 + Math.floor(Math.random() * 26);
+    ctx.fillStyle = `rgb(${v}, ${v + 2}, ${v + 5})`;
+    ctx.fillRect(x, y, 1.5, 1.5);
+  }
+  ctx.fillStyle = 'rgba(18, 20, 24, 0.08)';
+  for (let i = 0; i < 16; i++) {
+    ctx.fillRect(Math.random() * 256, 0, 3 + Math.random() * 6, 256);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function createSidewalkTexture(repeatX = 4, repeatY = 4) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#aeb5be';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2500; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const v = 160 + Math.floor(Math.random() * 28);
+    ctx.fillStyle = `rgb(${v}, ${v + 2}, ${v + 5})`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+  ctx.strokeStyle = 'rgba(72, 80, 92, 0.38)';
+  ctx.lineWidth = 2;
+  for (let p = 0; p <= 256; p += 64) {
+    ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 256); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(256, p); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createGrassTexture(repeatX = 12, repeatY = 12) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#4c7344';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 4500; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const g = 98 + Math.floor(Math.random() * 38);
+    ctx.fillStyle = `rgb(${Math.floor(g * 0.64)}, ${g}, ${Math.floor(g * 0.56)})`;
+    ctx.fillRect(x, y, 2, 3);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createBuildingFacadeTexture({
+  baseColor = '#d8dee9',
+  glassColor = '#2b4a6f',
+  glassHighlight = '#5d8ab8',
+  cols = 6,
+  rows = 8,
+  mullionColor = '#475569'
+} = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = baseColor;
+  ctx.fillRect(0, 0, 512, 512);
+
+  const cellW = 512 / cols;
+  const cellH = 512 / rows;
+  const padX = cellW * 0.14;
+  const padY = cellH * 0.18;
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * cellW + padX;
+      const y = r * cellH + padY;
+      const w = cellW - padX * 2;
+      const h = cellH - padY * 2;
+      const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+      grad.addColorStop(0, glassHighlight);
+      grad.addColorStop(0.45, glassColor);
+      grad.addColorStop(1, '#1a2f4a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, w, h);
+
+      if ((r * 7 + c * 13) % 5 === 0) {
+        ctx.fillStyle = 'rgba(255, 241, 200, 0.22)';
+        ctx.fillRect(x + 2, y + h * 0.45, w - 4, h * 0.5);
+      }
+      ctx.strokeStyle = mullionColor;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(x, y, w, h);
+    }
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+    ctx.fillRect(0, r * cellH, 512, 3);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createSignTexture(text, {
+  bg = '#ffffff',
+  fg = '#dc2626',
+  borderColor = '#dc2626',
+  icon = null,
+  width = 512,
+  height = 128
+} = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, width - 8, height - 8);
+
+  let textCenterX = width / 2;
+  if (icon === 'cross') {
+    const cx = 66, cy = height / 2;
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(cx - 12, cy - 32, 24, 64);
+    ctx.fillRect(cx - 32, cy - 12, 64, 24);
+    textCenterX = width / 2 + 28;
+  } else if (icon === 'badge') {
+    const cx = 64, cy = height / 2;
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 30);
+    ctx.lineTo(cx + 24, cy - 18);
+    ctx.lineTo(cx + 20, cy + 16);
+    ctx.lineTo(cx, cy + 32);
+    ctx.lineTo(cx - 20, cy + 16);
+    ctx.lineTo(cx - 24, cy - 18);
+    ctx.closePath();
+    ctx.fill();
+    textCenterX = width / 2 + 26;
+  }
+  ctx.fillStyle = fg;
+  ctx.font = 'bold 46px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, textCenterX, height / 2 + 2);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createHelipadTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.arc(128, 128, 102, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 130px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('H', 128, 134);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createEmergencyRoofTexture(type) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  if (type === 'ambulance') {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, 256, 512);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 0, 22, 512);
+    ctx.fillRect(234, 0, 22, 512);
+    ctx.fillRect(104, 175, 48, 160);
+    ctx.fillRect(48, 231, 160, 48);
+  } else {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, 256, 512);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 256, 90);
+    ctx.fillRect(0, 422, 256, 90);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'bold 58px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('POLICE', 128, 256);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ============================================================
+// 2. ROAD NETWORK & SINGLE-LANE STRAIGHT PATHS
+// ============================================================
+const DIRECTIONS = ['north', 'south', 'east', 'west'];
+const LANE_WIDTH = 4.2;
+const LANE_CENTER = 2.1;
+const ROAD_HALF_WIDTH = 4.2;
+const ROAD_HALF_LENGTH = 72.0;
+const SIDEWALK_WIDTH = 3.8;
+const CROSSWALK_CENTER = 6.1;
+const STOP_LINE_DIST = 8.4;
+const INTERSECTION_EDGE = 7.8;
+
+class StraightLanePath {
+  constructor({ start, end, approach, exitArm }) {
+    this.start = start;
+    this.end = end;
+    this.approach = approach;
+    this.exitArm = exitArm;
+    this.maneuver = 'straight';
+    const dx = end.x - start.x, dz = end.z - start.z;
+    this.totalLength = Math.hypot(dx, dz);
+    this.dirX = dx / (this.totalLength || 1);
+    this.dirZ = dz / (this.totalLength || 1);
+    this.stopLineS = ROAD_HALF_LENGTH - STOP_LINE_DIST;
+    this.crosswalkEntryS = ROAD_HALF_LENGTH - (CROSSWALK_CENTER + 1.5);
+    this.boxEntryS = ROAD_HALF_LENGTH - ROAD_HALF_WIDTH;
+    this.centerS = ROAD_HALF_LENGTH;
+    this.boxExitS = ROAD_HALF_LENGTH + ROAD_HALF_WIDTH;
+    this.clearS = ROAD_HALF_LENGTH + INTERSECTION_EDGE;
+  }
+  sample(s) {
+    const clamped = Math.max(0, Math.min(this.totalLength, s));
+    return { x: this.start.x + this.dirX * clamped, z: this.start.z + this.dirZ * clamped, dirX: this.dirX, dirZ: this.dirZ };
+  }
+}
+
+function buildRoadNetwork() {
+  const L = ROAD_HALF_LENGTH, C = LANE_CENTER;
+  const routes = {
+    north: new StraightLanePath({ start: { x: -C, z: -L }, end: { x: -C, z: L }, approach: 'north', exitArm: 'south' }),
+    south: new StraightLanePath({ start: { x: C, z: L }, end: { x: C, z: -L }, approach: 'south', exitArm: 'north' }),
+    east: new StraightLanePath({ start: { x: L, z: -C }, end: { x: -L, z: -C }, approach: 'east', exitArm: 'west' }),
+    west: new StraightLanePath({ start: { x: -L, z: C }, end: { x: L, z: C }, approach: 'west', exitArm: 'east' })
+  };
+  const crosswalks = {
+    north: { axis: 'x', fixedCoord: -CROSSWALK_CENTER, curbAbs: ROAD_HALF_WIDTH + 0.85, spawnAbs: 30, conflictingSignals: ['north', 'south'] },
+    south: { axis: 'x', fixedCoord: CROSSWALK_CENTER, curbAbs: ROAD_HALF_WIDTH + 0.85, spawnAbs: 30, conflictingSignals: ['north', 'south'] },
+    east: { axis: 'z', fixedCoord: CROSSWALK_CENTER, curbAbs: ROAD_HALF_WIDTH + 0.85, spawnAbs: 30, conflictingSignals: ['east', 'west'] },
+    west: { axis: 'z', fixedCoord: -CROSSWALK_CENTER, curbAbs: ROAD_HALF_WIDTH + 0.85, spawnAbs: 30, conflictingSignals: ['east', 'west'] }
+  };
+  return { routes, crosswalks };
+}
+
+function getRouteForApproach(routesByDir, approach) {
+  return routesByDir[approach];
+}
+
+// ============================================================
+// 3. INTERSECTION ENVIRONMENT & MARKINGS
+// ============================================================
+function buildEnvironment(scene) {
+  const envGroup = new THREE.Group();
+  const grassTex = createGrassTexture(22, 22);
+  const asphaltNS = createAsphaltTexture(2, 18);
+  const asphaltEW = createAsphaltTexture(18, 2);
+  const asphaltCenter = createAsphaltTexture(2, 2);
+  const sidewalkTex = createSidewalkTexture(10, 10);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(280, 280),
+    new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.94, metalness: 0 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.02;
+  ground.receiveShadow = true;
+  envGroup.add(ground);
+
+  const roadWidth = ROAD_HALF_WIDTH * 2;
+  const roadFullLen = ROAD_HALF_LENGTH * 2;
+
+  const roadNS = new THREE.Mesh(
+    new THREE.PlaneGeometry(roadWidth, roadFullLen),
+    new THREE.MeshStandardMaterial({ map: asphaltNS, roughness: 0.88, metalness: 0.05 })
+  );
+  roadNS.rotation.x = -Math.PI / 2;
+  roadNS.receiveShadow = true;
+  envGroup.add(roadNS);
+
+  const armLen = ROAD_HALF_LENGTH - ROAD_HALF_WIDTH;
+  const armOffset = ROAD_HALF_WIDTH + armLen / 2;
+  const roadEWMat = new THREE.MeshStandardMaterial({ map: asphaltEW, roughness: 0.88, metalness: 0.05 });
+
+  [-1, 1].forEach((s) => {
+    const arm = new THREE.Mesh(new THREE.PlaneGeometry(armLen, roadWidth), roadEWMat);
+    arm.rotation.x = -Math.PI / 2;
+    arm.position.set(s * armOffset, 0, 0);
+    arm.receiveShadow = true;
+    envGroup.add(arm);
+  });
+
+  const centerPatch = new THREE.Mesh(
+    new THREE.PlaneGeometry(roadWidth + 0.1, roadWidth + 0.1),
+    new THREE.MeshStandardMaterial({ map: asphaltCenter, roughness: 0.86, metalness: 0.05 })
+  );
+  centerPatch.rotation.x = -Math.PI / 2;
+  centerPatch.position.y = 0.005;
+  centerPatch.receiveShadow = true;
+  envGroup.add(centerPatch);
+
+  const sidewalkMat = new THREE.MeshStandardMaterial({ map: sidewalkTex, roughness: 0.85, metalness: 0.02 });
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0x9aa3af, roughness: 0.8 });
+  const blockSize = ROAD_HALF_LENGTH - ROAD_HALF_WIDTH;
+
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+    const walkH = 0.14;
+    const stripZ = new THREE.Mesh(new THREE.BoxGeometry(SIDEWALK_WIDTH, walkH, blockSize), sidewalkMat);
+    stripZ.position.set(sx * (ROAD_HALF_WIDTH + SIDEWALK_WIDTH / 2), walkH / 2, sz * (ROAD_HALF_WIDTH + blockSize / 2));
+    stripZ.receiveShadow = true;
+    envGroup.add(stripZ);
+
+    const stripX = new THREE.Mesh(new THREE.BoxGeometry(blockSize - SIDEWALK_WIDTH, walkH, SIDEWALK_WIDTH), sidewalkMat);
+    stripX.position.set(sx * (ROAD_HALF_WIDTH + SIDEWALK_WIDTH + (blockSize - SIDEWALK_WIDTH) / 2), walkH / 2, sz * (ROAD_HALF_WIDTH + SIDEWALK_WIDTH / 2));
+    stripX.receiveShadow = true;
+    envGroup.add(stripX);
+
+    const curbZ = new THREE.Mesh(new THREE.BoxGeometry(0.22, walkH + 0.02, blockSize), curbMat);
+    curbZ.position.set(sx * (ROAD_HALF_WIDTH + 0.11), (walkH + 0.02) / 2, sz * (ROAD_HALF_WIDTH + blockSize / 2));
+    envGroup.add(curbZ);
+
+    const curbX = new THREE.Mesh(new THREE.BoxGeometry(blockSize, walkH + 0.02, 0.22), curbMat);
+    curbX.position.set(sx * (ROAD_HALF_WIDTH + blockSize / 2), (walkH + 0.02) / 2, sz * (ROAD_HALF_WIDTH + 0.11));
+    envGroup.add(curbX);
+  });
+
+  addRoadMarkings(envGroup);
+  addStreetFurniture(envGroup);
+  scene.add(envGroup);
+}
+
+function addRoadMarkings(parent) {
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72, metalness: 0.02 });
+  const yellowMat = new THREE.MeshStandardMaterial({ color: 0xf5b921, roughness: 0.7, metalness: 0.02 });
+  const yMark = 0.014;
+  const startDist = STOP_LINE_DIST + 0.4;
+  const lineLen = ROAD_HALF_LENGTH - startDist;
+  const lineCenter = startDist + lineLen / 2;
+
+  const addStripe = (x, z, w, d, mat) => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, yMark, z);
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+  };
+
+  const edgePos = ROAD_HALF_WIDTH - 0.18;
+  [-1, 1].forEach((dir) => {
+    addStripe(-0.12, dir * lineCenter, 0.13, lineLen, yellowMat);
+    addStripe(0.12, dir * lineCenter, 0.13, lineLen, yellowMat);
+    addStripe(dir * lineCenter, -0.12, lineLen, 0.13, yellowMat);
+    addStripe(dir * lineCenter, 0.12, lineLen, 0.13, yellowMat);
+    [-edgePos, edgePos].forEach((edge) => {
+      addStripe(edge, dir * lineCenter, 0.14, lineLen, whiteMat);
+      addStripe(dir * lineCenter, edge, lineLen, 0.14, whiteMat);
+    });
+  });
+
+  const stopBarWidth = ROAD_HALF_WIDTH - 0.5;
+  addStripe(-LANE_CENTER, -STOP_LINE_DIST, stopBarWidth, 0.52, whiteMat);
+  addStripe(LANE_CENTER, STOP_LINE_DIST, stopBarWidth, 0.52, whiteMat);
+  addStripe(STOP_LINE_DIST, -LANE_CENTER, 0.52, stopBarWidth, whiteMat);
+  addStripe(-STOP_LINE_DIST, LANE_CENTER, 0.52, stopBarWidth, whiteMat);
+
+  const numStripes = 7, span = ROAD_HALF_WIDTH * 2 - 1.2, step = span / (numStripes - 1);
+  for (let i = 0; i < numStripes; i++) {
+    const pos = -span / 2 + i * step;
+    addStripe(pos, -CROSSWALK_CENTER, 0.54, 2.8, whiteMat);
+    addStripe(pos, CROSSWALK_CENTER, 0.54, 2.8, whiteMat);
+    addStripe(CROSSWALK_CENTER, pos, 2.8, 0.54, whiteMat);
+    addStripe(-CROSSWALK_CENTER, pos, 2.8, 0.54, whiteMat);
+  }
+
+  const arrowDist = 14.0;
+  addLaneArrow(parent, -LANE_CENTER, -arrowDist, 0, whiteMat);
+  addLaneArrow(parent, LANE_CENTER, arrowDist, Math.PI, whiteMat);
+  addLaneArrow(parent, arrowDist, -LANE_CENTER, -Math.PI / 2, whiteMat);
+  addLaneArrow(parent, -arrowDist, LANE_CENTER, Math.PI / 2, whiteMat);
+}
+
+function addLaneArrow(parent, x, z, rotationY, mat) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.22, 1.2);
+  shape.lineTo(0.22, 1.2);
+  shape.lineTo(0.22, -0.35);
+  shape.lineTo(0.58, -0.35);
+  shape.lineTo(0, -1.25);
+  shape.lineTo(-0.58, -0.35);
+  shape.lineTo(-0.22, -0.35);
+  shape.closePath();
+
+  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
+  mesh.rotation.order = 'YXZ';
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.y = rotationY;
+  mesh.position.set(x, 0.015, z);
+  parent.add(mesh);
+}
+
+function addStreetFurniture(parent) {
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.7 });
+  const lampGlowMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 0.55, roughness: 0.3 });
+
+  const createLamp = (x, z, rotY) => {
+    const group = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 6.2, 8), poleMat);
+    pole.position.y = 3.1;
+    pole.castShadow = true;
+    group.add(pole);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.8, 6), poleMat);
+    arm.rotation.z = Math.PI / 2;
+    arm.position.set(0.85, 6.0, 0);
+    group.add(arm);
+    const fixture = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.14, 0.32), poleMat);
+    fixture.position.set(1.6, 5.98, 0);
+    group.add(fixture);
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.24), lampGlowMat);
+    bulb.position.set(1.6, 5.9, 0);
+    group.add(bulb);
+    group.position.set(x, 0.14, z);
+    group.rotation.y = rotY;
+    parent.add(group);
+  };
+
+  const lampOffset = ROAD_HALF_WIDTH + 1.0;
+  [20, 40, 58].forEach((d) => {
+    createLamp(-lampOffset, -d, 0);
+    createLamp(lampOffset, -d, Math.PI);
+    createLamp(-lampOffset, d, 0);
+    createLamp(lampOffset, d, Math.PI);
+    createLamp(d, -lampOffset, -Math.PI / 2);
+    createLamp(d, lampOffset, Math.PI / 2);
+    createLamp(-d, -lampOffset, -Math.PI / 2);
+    createLamp(-d, lampOffset, Math.PI / 2);
+  });
+
+  const treeSpots = [
+    [-9.8, -16], [-9.8, -36], [-9.8, -52], [9.8, -16], [9.8, -38], [9.8, -54],
+    [-9.8, 16], [-9.8, 38], [-9.8, 54], [9.8, 16], [9.8, 36], [9.8, 52],
+    [-16, -9.8], [-38, -9.8], [-55, -9.8], [16, -9.8], [38, -9.8], [55, -9.8],
+    [-16, 9.8], [-38, 9.8], [-55, 9.8], [16, 9.8], [38, 9.8], [55, 9.8],
+    [15.2, 15.2], [19.4, 14.5], [14.6, 20.0]
+  ];
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.92 });
+  const leafColors = [0x2e6f40, 0x3b7d48, 0x265c36, 0x458b4e];
+
+  treeSpots.forEach(([x, z], idx) => {
+    const tree = new THREE.Group();
+    const scale = 0.85 + ((idx * 17) % 10) * 0.035;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * scale, 0.24 * scale, 2.2 * scale, 7), trunkMat);
+    trunk.position.y = 1.1 * scale;
+    trunk.castShadow = true;
+    tree.add(trunk);
+    const leafMat = new THREE.MeshStandardMaterial({ color: leafColors[idx % leafColors.length], roughness: 0.85 });
+    const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.55 * scale, 1), leafMat);
+    c1.position.set(0, 3.0 * scale, 0);
+    c1.castShadow = true;
+    tree.add(c1);
+    const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15 * scale, 1), leafMat);
+    c2.position.set(0.65 * scale, 2.55 * scale, 0.35 * scale);
+    tree.add(c2);
+    const c3 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05 * scale, 1), leafMat);
+    c3.position.set(-0.55 * scale, 2.65 * scale, -0.4 * scale);
+    tree.add(c3);
+    tree.position.set(x, 0.14, z);
+    parent.add(tree);
+  });
+}
+
+// ============================================================
+// 4. CITY BUILDINGS (HOSPITAL, POLICE STATION, MODERN TOWERS)
+// ============================================================
+function buildCityBuildings(scene) {
+  const cityGroup = new THREE.Group();
+  cityGroup.add(createHospital());
+  cityGroup.add(createPoliceStation());
+  cityGroup.add(createModernCommercialComplex());
+  cityGroup.add(createMixedUseAndPlaza());
+  cityGroup.add(createPerimeterBlocks());
+  scene.add(cityGroup);
+}
+
+function createHospital() {
+  const group = new THREE.Group();
+  const hospitalFacade = createBuildingFacadeTexture({ baseColor: '#edf2f7', glassColor: '#2c5282', glassHighlight: '#7fb3d5', cols: 7, rows: 6, mullionColor: '#94a3b8' });
+  const whiteWallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65, metalness: 0.05 });
+  const facadeMat = new THREE.MeshStandardMaterial({ map: hospitalFacade, roughness: 0.45, metalness: 0.18 });
+  const redAccentMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4, metalness: 0.1 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.15, metalness: 0.65, transparent: true, opacity: 0.78 });
+
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(28, 0.16, 26), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 }));
+  pad.position.set(-26, 0.08, -25);
+  pad.receiveShadow = true;
+  group.add(pad);
+
+  const mainTower = new THREE.Mesh(new THREE.BoxGeometry(20, 16.5, 14), [facadeMat, facadeMat, roofMat, whiteWallMat, facadeMat, facadeMat]);
+  mainTower.position.set(-28, 8.4, -27);
+  mainTower.castShadow = true; mainTower.receiveShadow = true;
+  group.add(mainTower);
+
+  const parapet = new THREE.Mesh(new THREE.BoxGeometry(20.4, 0.65, 14.4), redAccentMat);
+  parapet.position.set(-28, 16.3, -27);
+  group.add(parapet);
+
+  const lowerWing = new THREE.Mesh(new THREE.BoxGeometry(12, 7.2, 10), [facadeMat, facadeMat, roofMat, whiteWallMat, facadeMat, facadeMat]);
+  lowerWing.position.set(-21.5, 3.75, -18.5);
+  lowerWing.castShadow = true; lowerWing.receiveShadow = true;
+  group.add(lowerWing);
+
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.45, 5.2), whiteWallMat);
+  canopy.position.set(-16.5, 3.8, -16.5);
+  canopy.castShadow = true;
+  group.add(canopy);
+
+  const canopyStripe = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.18, 5.3), redAccentMat);
+  canopyStripe.position.set(-16.5, 4.02, -16.5);
+  group.add(canopyStripe);
+
+  [[-13.5, -14.3], [-13.5, -18.7], [-19.4, -14.3]].forEach(([px, pz]) => {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.7, 10), whiteWallMat);
+    col.position.set(px, 1.9, pz);
+    group.add(col);
+  });
+
+  const lobby = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.4, 0.25), glassMat);
+  lobby.position.set(-18.5, 1.85, -13.5);
+  group.add(lobby);
+
+  const helipadTex = createHelipadTexture();
+  const helipad = new THREE.Mesh(
+    new THREE.CylinderGeometry(4.2, 4.4, 0.35, 24),
+    [new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 }), new THREE.MeshStandardMaterial({ map: helipadTex, roughness: 0.75 }), roofMat]
+  );
+  helipad.position.set(-28, 16.82, -27);
+  group.add(helipad);
+
+  const crossV = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 3.6), redAccentMat);
+  crossV.position.set(-21.5, 7.42, -18.5);
+  group.add(crossV);
+  const crossH = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.12, 1.1), redAccentMat);
+  crossH.position.set(-21.5, 7.42, -18.5);
+  group.add(crossH);
+
+  const signTex = createSignTexture('HOSPITAL', { bg: '#ffffff', fg: '#b91c1c', borderColor: '#dc2626', icon: 'cross' });
+  const signMat = new THREE.MeshStandardMaterial({ map: signTex, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0.22, roughness: 0.35 });
+  const signSouth = new THREE.Mesh(new THREE.BoxGeometry(8.2, 2.0, 0.25), signMat);
+  signSouth.position.set(-21.5, 6.1, -13.45);
+  group.add(signSouth);
+  const signEast = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.2, 8.5), signMat);
+  signEast.position.set(-17.92, 14.2, -27);
+  group.add(signEast);
+  return group;
+}
+
+function createPoliceStation() {
+  const group = new THREE.Group();
+  const policeFacade = createBuildingFacadeTexture({ baseColor: '#cbd5e1', glassColor: '#1e3a5f', glassHighlight: '#4b7aa8', cols: 6, rows: 4, mullionColor: '#334155' });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.78 });
+  const blueAccentMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.38, metalness: 0.25 });
+  const facadeMat = new THREE.MeshStandardMaterial({ map: policeFacade, roughness: 0.5, metalness: 0.15 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(26, 0.16, 24), new THREE.MeshStandardMaterial({ color: 0xbac4d0, roughness: 0.88 }));
+  pad.position.set(25, 0.08, -24);
+  pad.receiveShadow = true;
+  group.add(pad);
+
+  const mainBody = new THREE.Mesh(new THREE.BoxGeometry(19, 11.2, 14.5), [facadeMat, facadeMat, roofMat, stoneMat, facadeMat, facadeMat]);
+  mainBody.position.set(26, 5.75, -25.5);
+  mainBody.castShadow = true; mainBody.receiveShadow = true;
+  group.add(mainBody);
+
+  const blueBand = new THREE.Mesh(new THREE.BoxGeometry(19.4, 0.8, 14.9), blueAccentMat);
+  blueBand.position.set(26, 10.9, -25.5);
+  group.add(blueBand);
+
+  const portico = new THREE.Mesh(new THREE.BoxGeometry(8.5, 4.6, 4.0), stoneMat);
+  portico.position.set(22, 2.45, -16.8);
+  portico.castShadow = true;
+  group.add(portico);
+
+  const porticoStripe = new THREE.Mesh(new THREE.BoxGeometry(8.7, 0.45, 4.2), blueAccentMat);
+  porticoStripe.position.set(22, 4.75, -16.8);
+  group.add(porticoStripe);
+
+  const commsRoom = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.2, 4.6), stoneMat);
+  commsRoom.position.set(28, 12.4, -26);
+  group.add(commsRoom);
+
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 6.5, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7, roughness: 0.35 }));
+  mast.position.set(29.2, 16.5, -26);
+  group.add(mast);
+
+  const roofSignTex = createSignTexture('POLICE', { bg: '#1e3a8a', fg: '#ffffff', borderColor: '#facc15', icon: 'badge' });
+  const roofPlate = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 2.6), new THREE.MeshStandardMaterial({ map: roofSignTex, roughness: 0.5 }));
+  roofPlate.rotation.x = -Math.PI / 2;
+  roofPlate.position.set(22.2, 11.4, -25.5);
+  group.add(roofPlate);
+
+  const signTex = createSignTexture('POLICE STATION', { bg: '#1e3a8a', fg: '#ffffff', borderColor: '#facc15', icon: 'badge', width: 640, height: 128 });
+  const signMat = new THREE.MeshStandardMaterial({ map: signTex, emissive: 0x93c5fd, emissiveMap: signTex, emissiveIntensity: 0.18, roughness: 0.35 });
+  const signSouth = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.65, 0.24), signMat);
+  signSouth.position.set(22, 5.7, -14.8);
+  group.add(signSouth);
+  const signWest = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.85, 9.2), signMat);
+  signWest.position.set(16.42, 9.2, -25.5);
+  group.add(signWest);
+  return group;
+}
+
+function createModernCommercialComplex() {
+  const group = new THREE.Group();
+  const glassTowerTex = createBuildingFacadeTexture({ baseColor: '#1e293b', glassColor: '#1d4f78', glassHighlight: '#7dd3fc', cols: 8, rows: 10, mullionColor: '#0f172a' });
+  const retailTex = createBuildingFacadeTexture({ baseColor: '#e2d9cd', glassColor: '#2c4159', glassHighlight: '#6b8eb0', cols: 5, rows: 4, mullionColor: '#57534e' });
+  const towerMat = new THREE.MeshStandardMaterial({ map: glassTowerTex, roughness: 0.25, metalness: 0.45 });
+  const retailMat = new THREE.MeshStandardMaterial({ map: retailTex, roughness: 0.55, metalness: 0.12 });
+  const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.5 });
+
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(30, 0.16, 30), new THREE.MeshStandardMaterial({ color: 0xbfc7d2, roughness: 0.86 }));
+  pad.position.set(-27, 0.08, 27);
+  pad.receiveShadow = true;
+  group.add(pad);
+
+  const lowerTower = new THREE.Mesh(new THREE.BoxGeometry(16, 17, 16), [towerMat, towerMat, darkRoofMat, darkRoofMat, towerMat, towerMat]);
+  lowerTower.position.set(-30, 8.6, 30);
+  lowerTower.castShadow = true; lowerTower.receiveShadow = true;
+  group.add(lowerTower);
+
+  const upperTower = new THREE.Mesh(new THREE.BoxGeometry(11.5, 8.5, 11.5), [towerMat, towerMat, darkRoofMat, darkRoofMat, towerMat, towerMat]);
+  upperTower.position.set(-31, 21.3, 31);
+  upperTower.castShadow = true;
+  group.add(upperTower);
+
+  const crown = new THREE.Mesh(new THREE.BoxGeometry(11.9, 0.7, 11.9), trimMat);
+  crown.position.set(-31, 25.6, 31);
+  group.add(crown);
+
+  const cornerBldg = new THREE.Mesh(new THREE.BoxGeometry(11.5, 9.5, 11), [retailMat, retailMat, darkRoofMat, darkRoofMat, retailMat, retailMat]);
+  cornerBldg.position.set(-18.5, 4.9, 18.5);
+  cornerBldg.castShadow = true; cornerBldg.receiveShadow = true;
+  group.add(cornerBldg);
+
+  const awningMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.5 });
+  const awningN = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.25, 1.8), awningMat);
+  awningN.position.set(-18.5, 3.2, 12.6);
+  group.add(awningN);
+  const awningE = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.25, 10.0), awningMat);
+  awningE.position.set(-12.4, 3.2, 18.5);
+  group.add(awningE);
+  return group;
+}
+
+function createMixedUseAndPlaza() {
+  const group = new THREE.Group();
+  const modernResTex = createBuildingFacadeTexture({ baseColor: '#e7e5e4', glassColor: '#334e68', glassHighlight: '#829ab1', cols: 6, rows: 8, mullionColor: '#78716c' });
+  const warmWallMat = new THREE.MeshStandardMaterial({ map: modernResTex, roughness: 0.55, metalness: 0.14 });
+  const woodAccentMat = new THREE.MeshStandardMaterial({ color: 0x9a6b47, roughness: 0.72 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+
+  const parkPad = new THREE.Mesh(new THREE.BoxGeometry(13, 0.18, 13), new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.88 }));
+  parkPad.position.set(17.5, 0.09, 17.5);
+  parkPad.receiveShadow = true;
+  group.add(parkPad);
+
+  const lawn = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.35, 6.8), new THREE.MeshStandardMaterial({ color: 0x4b7f47, roughness: 0.92 }));
+  lawn.position.set(17.2, 0.26, 17.2);
+  lawn.receiveShadow = true;
+  group.add(lawn);
+
+  const benchMat = new THREE.MeshStandardMaterial({ color: 0x7c5335, roughness: 0.75 });
+  [[14.2, 17.2, Math.PI / 2], [17.2, 14.2, 0]].forEach(([bx, bz, rotY]) => {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.48, 0.55), benchMat);
+    bench.position.set(bx, 0.42, bz);
+    bench.rotation.y = rotY;
+    group.add(bench);
+  });
+
+  const towerA = new THREE.Mesh(new THREE.BoxGeometry(14, 19.5, 13), [warmWallMat, warmWallMat, roofMat, roofMat, warmWallMat, warmWallMat]);
+  towerA.position.set(31, 9.85, 29);
+  towerA.castShadow = true; towerA.receiveShadow = true;
+  group.add(towerA);
+
+  const towerB = new THREE.Mesh(new THREE.BoxGeometry(11, 12.5, 11), [warmWallMat, warmWallMat, roofMat, roofMat, warmWallMat, warmWallMat]);
+  towerB.position.set(22, 6.35, 31.5);
+  towerB.castShadow = true; towerB.receiveShadow = true;
+  group.add(towerB);
+
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(14.3, 0.65, 13.3), woodAccentMat);
+  fin.position.set(31, 19.4, 29);
+  group.add(fin);
+
+  const hvac = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.8, 3.8), roofMat);
+  hvac.position.set(31, 20.5, 29);
+  group.add(hvac);
+  return group;
+}
+
+function createPerimeterBlocks() {
+  const group = new THREE.Group();
+  const palettes = [
+    { baseColor: '#dce3ec', glassColor: '#2c4a6b', glassHighlight: '#6b94bd' },
+    { baseColor: '#e2dcd3', glassColor: '#36495c', glassHighlight: '#6f879e' },
+    { baseColor: '#cfd8e3', glassColor: '#1f3b5c', glassHighlight: '#5882b0' }
+  ];
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+  const specs = [
+    { x: -24, z: -54, w: 16, h: 13, d: 15, p: 0 },
+    { x: 24, z: -53, w: 17, h: 15, d: 14, p: 1 },
+    { x: -53, z: -24, w: 15, h: 12, d: 16, p: 2 },
+    { x: 53, z: -24, w: 15, h: 14, d: 16, p: 0 },
+    { x: -53, z: 24, w: 16, h: 16, d: 15, p: 1 },
+    { x: 53, z: 24, w: 15, h: 13, d: 16, p: 2 },
+    { x: -25, z: 54, w: 16, h: 14, d: 14, p: 2 },
+    { x: 25, z: 54, w: 16, h: 15, d: 15, p: 0 }
+  ];
+  specs.forEach((b) => {
+    const tex = createBuildingFacadeTexture({ ...palettes[b.p], cols: 5, rows: Math.max(3, Math.round(b.h / 2.8)) });
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.52, metalness: 0.16 });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), [mat, mat, roofMat, roofMat, mat, mat]);
+    mesh.position.set(b.x, b.h / 2, b.z);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    group.add(mesh);
+  });
+  return group;
+}
+
+// ============================================================
+// 5. TRAFFIC LIGHTS
+// ============================================================
+const LAMP_COLORS = {
+  red: { on: 0xff2b2b, off: 0x3b1111, emissive: 0xff1e1e },
+  yellow: { on: 0xffcb1f, off: 0x3d310c, emissive: 0xffb703 },
+  green: { on: 0x22e55b, off: 0x0e381b, emissive: 0x16db65 }
+};
+
+function createSignalAssembly(direction) {
+  const root = new THREE.Group();
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x2a3441, roughness: 0.42, metalness: 0.72 });
+  const housingMat = new THREE.MeshStandardMaterial({ color: 0x181f28, roughness: 0.55, metalness: 0.35 });
+  const yellowTrimMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.48, metalness: 0.25 });
+
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.42, 10), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 }));
+  plinth.position.y = 0.21;
+  root.add(plinth);
+
+  const verticalPole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 6.4, 12), poleMat);
+  verticalPole.position.y = 3.2;
+  verticalPole.castShadow = true;
+  root.add(verticalPole);
+
+  const armLength = 3.7;
+  const mastArm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.12, armLength, 10), poleMat);
+  mastArm.rotation.z = Math.PI / 2;
+  mastArm.position.set(armLength / 2 - 0.1, 5.95, 0);
+  mastArm.castShadow = true;
+  root.add(mastArm);
+
+  const lampMats = {
+    red: new THREE.MeshStandardMaterial({ color: LAMP_COLORS.red.off, emissive: LAMP_COLORS.red.emissive, emissiveIntensity: 0, roughness: 0.2 }),
+    yellow: new THREE.MeshStandardMaterial({ color: LAMP_COLORS.yellow.off, emissive: LAMP_COLORS.yellow.emissive, emissiveIntensity: 0, roughness: 0.2 }),
+    green: new THREE.MeshStandardMaterial({ color: LAMP_COLORS.green.off, emissive: LAMP_COLORS.green.emissive, emissiveIntensity: 0, roughness: 0.2 })
+  };
+
+  const topBeaconMat = new THREE.MeshStandardMaterial({ color: 0xff2b2b, emissive: 0xff1e1e, emissiveIntensity: 1.6, roughness: 0.25 });
+
+  const buildSignalHead = (x, y, z, scale = 1.0) => {
+    const head = new THREE.Group();
+    const backplate = new THREE.Mesh(new THREE.BoxGeometry(0.62 * scale, 1.48 * scale, 0.06 * scale), yellowTrimMat);
+    backplate.position.set(0, 0, 0.16 * scale);
+    head.add(backplate);
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.5 * scale, 1.36 * scale, 0.36 * scale), housingMat);
+    body.castShadow = true;
+    head.add(body);
+
+    [{ key: 'red', yOff: 0.42 * scale }, { key: 'yellow', yOff: 0 }, { key: 'green', yOff: -0.42 * scale }].forEach(({ key, yOff }) => {
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.155 * scale, 16), lampMats[key]);
+      lens.rotation.y = Math.PI;
+      lens.position.set(0, yOff, -0.185 * scale);
+      head.add(lens);
+
+      const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.17 * scale, 0.17 * scale, 0.18 * scale, 12, 1, true, 0, Math.PI), housingMat);
+      visor.rotation.x = Math.PI / 2;
+      visor.rotation.z = Math.PI / 2;
+      visor.position.set(0, yOff + 0.02 * scale, -0.25 * scale);
+      head.add(visor);
+    });
+
+    const topBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.46 * scale, 0.08 * scale, 0.3 * scale), topBeaconMat);
+    topBeacon.position.set(0, 0.72 * scale, 0);
+    head.add(topBeacon);
+
+    head.position.set(x, y, z);
+    root.add(head);
+  };
+
+  buildSignalHead(3.1, 5.5, -0.12, 1.05);
+  buildSignalHead(0.32, 3.25, -0.22, 0.78);
+
+  const pedBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.46, 0.24), housingMat);
+  pedBox.position.set(0, 2.55, 0.24);
+  root.add(pedBox);
+  const pedMat = new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xff3b30, emissiveIntensity: 1.0, roughness: 0.3 });
+  const pedLens = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.34), pedMat);
+  pedLens.position.set(0, 2.55, 0.37);
+  root.add(pedLens);
+
+  function setState(state) {
+    ['red', 'yellow', 'green'].forEach((key) => {
+      const active = key === state;
+      const cfg = LAMP_COLORS[key];
+      lampMats[key].color.setHex(active ? cfg.on : cfg.off);
+      lampMats[key].emissiveIntensity = active ? 2.4 : 0;
+    });
+    const activeCfg = LAMP_COLORS[state] || LAMP_COLORS.red;
+    topBeaconMat.color.setHex(activeCfg.on);
+    topBeaconMat.emissive.setHex(activeCfg.emissive);
+    topBeaconMat.emissiveIntensity = 1.9;
+    const walk = state === 'green';
+    pedMat.color.setHex(walk ? 0x22e55b : 0xff3b30);
+    pedMat.emissive.setHex(walk ? 0x16db65 : 0xff2b2b);
+  }
+  setState('red');
+  return { group: root, setState };
+}
+
+function buildTrafficLights(scene) {
+  const lights = {};
+  const group = new THREE.Group();
+  const placements = {
+    north: { x: -5.2, z: -8.1, rotY: 0 },
+    south: { x: 5.2, z: 8.1, rotY: Math.PI },
+    east: { x: 8.1, z: -5.2, rotY: -Math.PI / 2 },
+    west: { x: -8.1, z: 5.2, rotY: Math.PI / 2 }
+  };
+  Object.entries(placements).forEach(([dir, pos]) => {
+    const assembly = createSignalAssembly(dir);
+    assembly.group.position.set(pos.x, 0.14, pos.z);
+    assembly.group.rotation.y = pos.rotY;
+    group.add(assembly.group);
+    lights[dir] = assembly;
+  });
+  scene.add(group);
+  return lights;
+}
+
+// ============================================================
+// 6. REALISTIC 3D VEHICLES
+// ============================================================
+const vehShared = {
+  tireMat: new THREE.MeshStandardMaterial({ color: 0x1b1f26, roughness: 0.9, metalness: 0.05 }),
+  rimMat: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.3, metalness: 0.78 }),
+  glassMat: new THREE.MeshStandardMaterial({ color: 0x1e2d3d, roughness: 0.14, metalness: 0.72 }),
+  darkTrimMat: new THREE.MeshStandardMaterial({ color: 0x202630, roughness: 0.6, metalness: 0.2 }),
+  chromeMat: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.22, metalness: 0.85 }),
+  headlightMat: new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 1.1, roughness: 0.15 }),
+  ambulanceRoofTex: null,
+  policeRoofTex: null
+};
+
+function getEmergencyTextures() {
+  if (!vehShared.ambulanceRoofTex) {
+    vehShared.ambulanceRoofTex = createEmergencyRoofTexture('ambulance');
+    vehShared.policeRoofTex = createEmergencyRoofTexture('police');
+  }
+  return vehShared;
+}
+
+const CAR_PALETTE = [0xdc2626, 0x2563eb, 0xe2e8f0, 0x0f766e, 0xd97706, 0x475569, 0x15803d, 0x7c3aed, 0xf8fafc, 0x991b1b];
+const TRUCK_CARGO_COLORS = [0xf1f5f9, 0xdbeafe, 0xfef3c7, 0xe2e8f0, 0xd1fae5];
+
+function createWheel(radius = 0.34, width = 0.24) {
+  const wheelGroup = new THREE.Group();
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 16), vehShared.tireMat);
+  tire.rotation.z = Math.PI / 2;
+  tire.castShadow = true;
+  wheelGroup.add(tire);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.58, radius * 0.58, width + 0.02, 10), vehShared.rimMat);
+  rim.rotation.z = Math.PI / 2;
+  wheelGroup.add(rim);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.18, radius * 0.18, width + 0.04, 8), vehShared.darkTrimMat);
+  hub.rotation.z = Math.PI / 2;
+  wheelGroup.add(hub);
+  return wheelGroup;
+}
+
+function createBrakeMat() {
+  return new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0xff1e1e, emissiveIntensity: 0.35, roughness: 0.25 });
+}
+
+function addLightBar(parent, y, z) {
+  const barGroup = new THREE.Group();
+  barGroup.add(new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 0.26), vehShared.darkTrimMat));
+  const redFlashMat = new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff1111, emissiveIntensity: 2.2, roughness: 0.15 });
+  const blueFlashMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x1d4ed8, emissiveIntensity: 0.2, roughness: 0.15 });
+  const leftLens = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.22), redFlashMat);
+  leftLens.position.set(-0.31, 0.09, 0);
+  barGroup.add(leftLens);
+  const centerLens = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.22), vehShared.chromeMat);
+  centerLens.position.set(0, 0.09, 0);
+  barGroup.add(centerLens);
+  const rightLens = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.22), blueFlashMat);
+  rightLens.position.set(0.31, 0.09, 0);
+  barGroup.add(rightLens);
+  barGroup.position.set(0, y, z);
+  parent.add(barGroup);
+  return { redFlashMat, blueFlashMat };
+}
+
+function createVehicleMesh(type) {
+  switch (type) {
+    case 'bus': return createBus();
+    case 'truck': return createTruck();
+    case 'motorcycle': return createMotorcycle();
+    case 'ambulance': return createAmbulance();
+    case 'police': return createPoliceCar();
+    case 'suv': return createCar(true);
+    default: return createCar(false);
+  }
+}
+
+function createCar(isSUV = false) {
+  const group = new THREE.Group(), wheels = [], brakeMat = createBrakeMat();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: CAR_PALETTE[Math.floor(Math.random() * CAR_PALETTE.length)], roughness: 0.28, metalness: 0.42 });
+  const len = isSUV ? 4.55 : 4.35, width = isSUV ? 1.92 : 1.82, wheelR = isSUV ? 0.37 : 0.33;
+
+  const lower = new THREE.Mesh(new THREE.BoxGeometry(width, 0.56, len - 0.18), bodyMat);
+  lower.position.set(0, wheelR + 0.25, 0);
+  lower.castShadow = true; lower.receiveShadow = true;
+  group.add(lower);
+
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(width - 0.08, 0.22, 1.35), bodyMat);
+  hood.position.set(0, wheelR + 0.56, len * 0.27);
+  hood.rotation.x = 0.08;
+  group.add(hood);
+
+  const trunk = new THREE.Mesh(new THREE.BoxGeometry(width - 0.08, 0.2, 0.95), bodyMat);
+  trunk.position.set(0, wheelR + 0.56, -len * 0.33);
+  group.add(trunk);
+
+  const cabinLen = isSUV ? 2.55 : 1.98, cabinH = isSUV ? 0.68 : 0.56, cabinZ = isSUV ? -0.35 : -0.18;
+  const cabinGlass = new THREE.Mesh(new THREE.BoxGeometry(width - 0.24, cabinH, cabinLen), vehShared.glassMat);
+  cabinGlass.position.set(0, wheelR + 0.56 + cabinH * 0.48, cabinZ);
+  cabinGlass.castShadow = true;
+  group.add(cabinGlass);
+
+  const roofCap = new THREE.Mesh(new THREE.BoxGeometry(width - 0.28, 0.12, cabinLen - 0.24), bodyMat);
+  roofCap.position.set(0, wheelR + 0.56 + cabinH + 0.02, cabinZ);
+  group.add(roofCap);
+
+  const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(width - 0.28, 0.07, 0.72), vehShared.glassMat);
+  frontGlass.position.set(0, wheelR + 0.56 + cabinH * 0.5, cabinZ + cabinLen / 2 + 0.22);
+  frontGlass.rotation.x = 0.72;
+  group.add(frontGlass);
+
+  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(width + 0.02, 0.22, 0.2), vehShared.darkTrimMat);
+  frontBumper.position.set(0, wheelR + 0.06, len / 2 - 0.04);
+  group.add(frontBumper);
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.24, 0.08), vehShared.darkTrimMat);
+  grille.position.set(0, wheelR + 0.3, len / 2 - 0.05);
+  group.add(grille);
+  const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(width + 0.02, 0.22, 0.2), vehShared.darkTrimMat);
+  rearBumper.position.set(0, wheelR + 0.06, -len / 2 + 0.04);
+  group.add(rearBumper);
+
+  [-1, 1].forEach((side) => {
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.14), bodyMat);
+    mirror.position.set(side * (width / 2 + 0.06), wheelR + 0.72, 0.55);
+    group.add(mirror);
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.15, 0.08), vehShared.headlightMat);
+    hl.position.set(side * (width * 0.35), wheelR + 0.36, len / 2 - 0.05);
+    group.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.15, 0.08), brakeMat);
+    tl.position.set(side * (width * 0.35), wheelR + 0.38, -len / 2 + 0.05);
+    group.add(tl);
+  });
+
+  [len * 0.3, -len * 0.31].forEach((wz) => {
+    [-1, 1].forEach((side) => {
+      const w = createWheel(wheelR, 0.23);
+      w.position.set(side * (width / 2 - 0.06), wheelR, wz);
+      group.add(w);
+      wheels.push(w);
+    });
+  });
+  return { mesh: group, length: len, width, wheelRadius: wheelR, wheels, brakeMat, flashers: null };
+}
+
+function createBus() {
+  const group = new THREE.Group(), wheels = [], brakeMat = createBrakeMat();
+  const len = 9.4, width = 2.48, wheelR = 0.48;
+  const busBodyMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, metalness: 0.22 });
+  const whiteRoofMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.38 });
+
+  const lower = new THREE.Mesh(new THREE.BoxGeometry(width, 1.05, len), busBodyMat);
+  lower.position.set(0, wheelR + 0.56, 0);
+  lower.castShadow = true; lower.receiveShadow = true;
+  group.add(lower);
+
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(width + 0.03, 0.24, len + 0.02), stripeMat);
+  stripe.position.set(0, wheelR + 0.85, 0);
+  group.add(stripe);
+
+  const windowBand = new THREE.Mesh(new THREE.BoxGeometry(width - 0.05, 1.05, len - 0.25), vehShared.glassMat);
+  windowBand.position.set(0, wheelR + 1.6, 0.05);
+  windowBand.castShadow = true;
+  group.add(windowBand);
+
+  for (let z = -3.8; z <= 3.8; z += 1.52) {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(width + 0.01, 1.06, 0.14), busBodyMat);
+    pillar.position.set(0, wheelR + 1.6, z);
+    group.add(pillar);
+  }
+
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(width - 0.04, 0.38, len - 0.1), whiteRoofMat);
+  roof.position.set(0, wheelR + 2.3, 0);
+  roof.castShadow = true;
+  group.add(roof);
+
+  [-1.8, 1.5].forEach((zOff) => {
+    const ac = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.24, 1.8), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.6 }));
+    ac.position.set(0, wheelR + 2.58, zOff);
+    group.add(ac);
+  });
+
+  const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.22, 0.08), new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 1.0 }));
+  ledStrip.position.set(0, wheelR + 2.26, len / 2 - 0.02);
+  group.add(ledStrip);
+
+  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(width + 0.04, 0.28, 0.22), vehShared.darkTrimMat);
+  frontBumper.position.set(0, wheelR + 0.08, len / 2 + 0.02);
+  group.add(frontBumper);
+  const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(width + 0.04, 0.28, 0.22), vehShared.darkTrimMat);
+  rearBumper.position.set(0, wheelR + 0.08, -len / 2 - 0.02);
+  group.add(rearBumper);
+
+  [-1, 1].forEach((side) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.08), vehShared.headlightMat);
+    hl.position.set(side * 0.88, wheelR + 0.42, len / 2 + 0.01);
+    group.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.08), brakeMat);
+    tl.position.set(side * 0.9, wheelR + 0.56, -len / 2 - 0.01);
+    group.add(tl);
+  });
+
+  [2.95, -2.1, -3.25].forEach((wz) => {
+    [-1, 1].forEach((side) => {
+      const w = createWheel(wheelR, 0.3);
+      w.position.set(side * (width / 2 - 0.08), wheelR, wz);
+      group.add(w);
+      wheels.push(w);
+    });
+  });
+  return { mesh: group, length: len, width, wheelRadius: wheelR, wheels, brakeMat, flashers: null };
+}
+
+function createTruck() {
+  const group = new THREE.Group(), wheels = [], brakeMat = createBrakeMat();
+  const len = 8.4, width = 2.42, wheelR = 0.46;
+  const cabColors = [0x1e40af, 0xb91c1c, 0x334155, 0x0f766e, 0xea580c];
+  const cabMat = new THREE.MeshStandardMaterial({ color: cabColors[Math.floor(Math.random() * cabColors.length)], roughness: 0.34, metalness: 0.38 });
+  const cargoMat = new THREE.MeshStandardMaterial({ color: TRUCK_CARGO_COLORS[Math.floor(Math.random() * TRUCK_CARGO_COLORS.length)], roughness: 0.62, metalness: 0.14 });
+
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(width - 0.35, 0.32, len - 0.3), vehShared.darkTrimMat);
+  frame.position.set(0, wheelR + 0.18, 0);
+  group.add(frame);
+
+  const cargoLen = 5.65;
+  const cargoBox = new THREE.Mesh(new THREE.BoxGeometry(width, 2.35, cargoLen), cargoMat);
+  cargoBox.position.set(0, wheelR + 1.5, -len / 2 + cargoLen / 2 + 0.1);
+  cargoBox.castShadow = true; cargoBox.receiveShadow = true;
+  group.add(cargoBox);
+
+  const ribMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.4, metalness: 0.6 });
+  for (let rz = -len / 2 + 0.45; rz <= -len / 2 + cargoLen - 0.25; rz += 1.25) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(width + 0.04, 2.32, 0.08), ribMat);
+    rib.position.set(0, wheelR + 1.5, rz);
+    group.add(rib);
+  }
+
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(width - 0.16, 1.88, 1.95), cabMat);
+  cab.position.set(0, wheelR + 1.24, len / 2 - 1.35);
+  cab.castShadow = true;
+  group.add(cab);
+
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(width - 0.34, 0.96, 0.85), cabMat);
+  hood.position.set(0, wheelR + 0.78, len / 2 - 0.35);
+  group.add(hood);
+
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.66, 0.08), vehShared.chromeMat);
+  grille.position.set(0, wheelR + 0.78, len / 2 + 0.08);
+  group.add(grille);
+
+  const windshield = new THREE.Mesh(new THREE.BoxGeometry(width - 0.32, 0.72, 0.08), vehShared.glassMat);
+  windshield.position.set(0, wheelR + 1.65, len / 2 - 0.36);
+  group.add(windshield);
+
+  const sideWin = new THREE.Mesh(new THREE.BoxGeometry(width - 0.12, 0.66, 1.15), vehShared.glassMat);
+  sideWin.position.set(0, wheelR + 1.65, len / 2 - 1.18);
+  group.add(sideWin);
+
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 8), vehShared.chromeMat);
+  exhaust.position.set(width / 2 - 0.1, wheelR + 1.85, len / 2 - 2.38);
+  group.add(exhaust);
+
+  [-1, 1].forEach((side) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), vehShared.headlightMat);
+    hl.position.set(side * 0.78, wheelR + 0.56, len / 2 + 0.08);
+    group.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.08), brakeMat);
+    tl.position.set(side * 0.85, wheelR + 0.36, -len / 2 + 0.05);
+    group.add(tl);
+  });
+
+  [len / 2 - 0.85, -len / 2 + 1.25, -len / 2 + 2.35].forEach((wz) => {
+    [-1, 1].forEach((side) => {
+      const w = createWheel(wheelR, 0.3);
+      w.position.set(side * (width / 2 - 0.1), wheelR, wz);
+      group.add(w);
+      wheels.push(w);
+    });
+  });
+  return { mesh: group, length: len, width, wheelRadius: wheelR, wheels, brakeMat, flashers: null };
+}
+
+function createMotorcycle() {
+  const group = new THREE.Group(), wheels = [], brakeMat = createBrakeMat();
+  const len = 2.15, width = 0.84, wheelR = 0.32;
+  const bikeColors = [0xef4444, 0x2563eb, 0x10b981, 0xf59e0b, 0x1e293b];
+  const fairingMat = new THREE.MeshStandardMaterial({ color: bikeColors[Math.floor(Math.random() * bikeColors.length)], roughness: 0.25, metalness: 0.5 });
+
+  const fw = createWheel(wheelR, 0.14); fw.position.set(0, wheelR, 0.68); group.add(fw); wheels.push(fw);
+  const rw = createWheel(wheelR, 0.16); rw.position.set(0, wheelR, -0.68); group.add(rw); wheels.push(rw);
+
+  const engine = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.72), vehShared.darkTrimMat);
+  engine.position.set(0, wheelR + 0.18, -0.02); engine.castShadow = true; group.add(engine);
+  const tank = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.62), fairingMat);
+  tank.position.set(0, wheelR + 0.52, 0.22); tank.rotation.x = 0.15; group.add(tank);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.64), vehShared.darkTrimMat);
+  seat.position.set(0, wheelR + 0.48, -0.34); group.add(seat);
+  const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.78, 8), vehShared.chromeMat);
+  fork.position.set(0, wheelR + 0.34, 0.56); fork.rotation.x = -0.36; group.add(fork);
+  const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.74, 8), vehShared.darkTrimMat);
+  handlebar.rotation.z = Math.PI / 2; handlebar.position.set(0, wheelR + 0.72, 0.42); group.add(handlebar);
+  const hl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), vehShared.headlightMat);
+  hl.position.set(0, wheelR + 0.56, 0.68); group.add(hl);
+  const tl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.08), brakeMat);
+  tl.position.set(0, wheelR + 0.48, -0.82); group.add(tl);
+
+  const rider = new THREE.Group();
+  const jacketMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+  const helmetMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2, metalness: 0.25 });
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.26), jacketMat);
+  torso.position.set(0, 1.18, -0.18); torso.rotation.x = 0.28; torso.castShadow = true; rider.add(torso);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 14), helmetMat);
+  helmet.position.set(0, 1.58, -0.05); helmet.castShadow = true; rider.add(helmet);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.12), vehShared.glassMat);
+  visor.position.set(0, 1.58, 0.09); rider.add(visor);
+  [-1, 1].forEach((side) => {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.54, 8), jacketMat);
+    arm.position.set(side * 0.26, 1.18, 0.12); arm.rotation.x = 1.08; rider.add(arm);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.58, 8), pantsMat);
+    leg.position.set(side * 0.22, 0.72, -0.14); leg.rotation.x = -0.32; rider.add(leg);
+  });
+  group.add(rider);
+  return { mesh: group, length: len, width, wheelRadius: wheelR, wheels, brakeMat, flashers: null };
+}
+
+function createAmbulance() {
+  const group = new THREE.Group(), wheels = [], brakeMat = createBrakeMat();
+  const { ambulanceRoofTex } = getEmergencyTextures();
+  const len = 5.65, width = 2.18, wheelR = 0.39;
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32, metalness: 0.15 });
+  const redStripeMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.1 });
+  const roofMat = new THREE.MeshStandardMaterial({ map: ambulanceRoofTex, roughness: 0.4 });
+
+  const boxLen = 3.7;
+  const medBox = new THREE.Mesh(new THREE.BoxGeometry(width, 1.88, boxLen), [whiteMat, whiteMat, roofMat, whiteMat, whiteMat, whiteMat]);
+  medBox.position.set(0, wheelR + 1.16, -len / 2 + boxLen / 2 + 0.08);
+  medBox.castShadow = true; medBox.receiveShadow = true;
+  group.add(medBox);
+
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(width + 0.03, 0.26, boxLen + 0.02), redStripeMat);
+  stripe.position.set(0, wheelR + 0.78, -len / 2 + boxLen / 2 + 0.08);
+  group.add(stripe);
+
+  [-1, 1].forEach((side) => {
+    const cx = side * (width / 2 + 0.025);
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.72, 0.22), redStripeMat);
+    crossV.position.set(cx, wheelR + 1.46, -0.85);
+    group.add(crossV);
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.72), redStripeMat);
+    crossH.position.set(cx, wheelR + 1.46, -0.85);
+    group.add(crossH);
+  });
+
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(width - 0.16, 1.44, 1.25), whiteMat);
+  cab.position.set(0, wheelR + 0.94, len / 2 - 1.25); cab.castShadow = true; group.add(cab);
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, 0.74, 0.85), whiteMat);
+  hood.position.set(0, wheelR + 0.6, len / 2 - 0.42); hood.rotation.x = 0.12; group.add(hood);
+  const windshield = new THREE.Mesh(new THREE.BoxGeometry(width - 0.3, 0.68, 0.08), vehShared.glassMat);
+  windshield.position.set(0, wheelR + 1.28, len / 2 - 0.64); windshield.rotation.x = -0.35; group.add(windshield);
+
+  const flashers = addLightBar(group, wheelR + 2.16, len / 2 - 1.5);
+
+  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(width - 0.06, 0.24, 0.2), vehShared.darkTrimMat);
+  frontBumper.position.set(0, wheelR + 0.12, len / 2 + 0.02);
+  group.add(frontBumper);
+  [-1, 1].forEach((side) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.08), vehShared.headlightMat);
+    hl.position.set(side * 0.74, wheelR + 0.48, len / 2 + 0.02);
+    group.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.42, 0.08), brakeMat);
+    tl.position.set(side * 0.88, wheelR + 0.68, -len / 2 + 0.04);
+    group.add(tl);
+  });
+
+  [len / 2 - 0.95, -len / 2 + 1.25].forEach((wz) => {
+    [-1, 1].forEach((side) => {
+      const w = createWheel(wheelR, 0.26);
+      w.position.set(side * (width / 2 - 0.08), wheelR, wz);
+      group.add(w);
+      wheels.push(w);
+    });
+  });
+  return { mesh: group, length: len, width, wheelRadius: wheelR, wheels, brakeMat, flashers };
+}
+
+function createPoliceCar() {
+  const group = new THREE.Group(), wheels = [], brakeMat = createBrakeMat();
+  const { policeRoofTex } = getEmergencyTextures();
+  const len = 4.6, width = 1.88, wheelR = 0.34;
+  const blackMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.24, metalness: 0.48 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.26, metalness: 0.25 });
+  const roofMat = new THREE.MeshStandardMaterial({ map: policeRoofTex, roughness: 0.3 });
+
+  const lower = new THREE.Mesh(new THREE.BoxGeometry(width, 0.56, len - 0.16), blackMat);
+  lower.position.set(0, wheelR + 0.25, 0); lower.castShadow = true; lower.receiveShadow = true; group.add(lower);
+  const doors = new THREE.Mesh(new THREE.BoxGeometry(width + 0.02, 0.54, 1.85), whiteMat);
+  doors.position.set(0, wheelR + 0.26, -0.05); group.add(doors);
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(width - 0.08, 0.2, 1.4), blackMat);
+  hood.position.set(0, wheelR + 0.56, len * 0.27); hood.rotation.x = 0.07; group.add(hood);
+  const trunk = new THREE.Mesh(new THREE.BoxGeometry(width - 0.08, 0.2, 1.0), blackMat);
+  trunk.position.set(0, wheelR + 0.56, -len * 0.33); group.add(trunk);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(width - 0.24, 0.56, 2.05), vehShared.glassMat);
+  cabin.position.set(0, wheelR + 0.82, -0.14); cabin.castShadow = true; group.add(cabin);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(width - 0.28, 0.11, 1.82), [whiteMat, whiteMat, roofMat, whiteMat, whiteMat, whiteMat]);
+  roof.position.set(0, wheelR + 1.12, -0.14); group.add(roof);
+  const pushBar = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.44, 0.14), vehShared.darkTrimMat);
+  pushBar.position.set(0, wheelR + 0.22, len / 2 + 0.04); group.add(pushBar);
+
+  const flashers = addLightBar(group, wheelR + 1.22, 0.05);
+
+  [-1, 1].forEach((side) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.15, 0.08), vehShared.headlightMat);
+    hl.position.set(side * 0.64, wheelR + 0.36, len / 2 - 0.05); group.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.08), brakeMat);
+    tl.position.set(side * 0.64, wheelR + 0.38, -len / 2 + 0.05); group.add(tl);
+  });
+
+  [len * 0.3, -len * 0.31].forEach((wz) => {
+    [-1, 1].forEach((side) => {
+      const w = createWheel(wheelR, 0.24);
+      w.position.set(side * (width / 2 - 0.06), wheelR, wz);
+      group.add(w);
+      wheels.push(w);
+    });
+  });
+  return { mesh: group, length: len, width, wheelRadius: wheelR, wheels, brakeMat, flashers };
+}
+
+// ============================================================
+// 7. REALISTIC ARTICULATED 3D PEDESTRIANS
+// ============================================================
+const SKIN_TONES = [0xf5d0b5, 0xe8b48e, 0xc68652, 0x8d5524, 0x5c3818];
+const HAIR_COLORS = [0x1c1917, 0x451a03, 0x78350f, 0xa16207, 0x64748b];
+const SHIRT_COLORS = [0x2563eb, 0xdc2626, 0x059669, 0xd97706, 0x7c3aed, 0xe11d48, 0x0891b2, 0xf8fafc, 0x334155, 0xea580c];
+const PANTS_COLORS = [0x1e293b, 0x334155, 0x1e3a5f, 0x44403c, 0x27272a];
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+function createPedestrianMesh() {
+  const root = new THREE.Group();
+  root.scale.setScalar(0.92 + Math.random() * 0.14);
+  const skinMat = new THREE.MeshStandardMaterial({ color: pick(SKIN_TONES), roughness: 0.72 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: pick(HAIR_COLORS), roughness: 0.85 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: pick(SHIRT_COLORS), roughness: 0.78 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: pick(PANTS_COLORS), roughness: 0.84 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.65 });
+
+  const body = new THREE.Group();
+  root.add(body);
+
+  const hips = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.2), pantsMat);
+  hips.position.set(0, 0.88, 0); hips.castShadow = true; body.add(hips);
+
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.5, 10), shirtMat);
+  torso.scale.set(1.18, 1.0, 0.72); torso.position.set(0, 1.18, 0); torso.castShadow = true; body.add(torso);
+
+  if (Math.random() < 0.35) {
+    const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.14), new THREE.MeshStandardMaterial({ color: pick([0x1e293b, 0x991b1b, 0x1d4ed8, 0x4d7c0f]), roughness: 0.82 }));
+    backpack.position.set(0, 1.2, -0.17); backpack.castShadow = true; body.add(backpack);
+  }
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.09, 8), skinMat);
+  neck.position.set(0, 1.46, 0); body.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 14), skinMat);
+  head.position.set(0, 1.59, 0.01); head.castShadow = true; body.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.132, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+  hair.position.set(0, 1.61, -0.01); hair.rotation.x = -0.22; body.add(hair);
+
+  const buildArm = (side) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.24, 1.38, 0);
+    const u = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.046, 0.3, 8), shirtMat); u.position.y = -0.14; u.castShadow = true; pivot.add(u);
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.038, 0.28, 8), skinMat); f.position.y = -0.41; pivot.add(f);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), skinMat); h.position.y = -0.56; pivot.add(h);
+    body.add(pivot);
+    return pivot;
+  };
+  const leftArm = buildArm(-1), rightArm = buildArm(1);
+
+  const buildLeg = (side) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.1, 0.84, 0);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.06, 0.42, 8), pantsMat); t.position.y = -0.21; t.castShadow = true; pivot.add(t);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.045, 0.38, 8), pantsMat); c.position.y = -0.59; c.castShadow = true; pivot.add(c);
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.21), shoeMat); s.position.set(0, -0.8, 0.04); pivot.add(s);
+    body.add(pivot);
+    return pivot;
+  };
+  const leftLeg = buildLeg(-1), rightLeg = buildLeg(1);
+
+  let phase = Math.random() * Math.PI * 2;
+  function updateWalk(dt, speed) {
+    if (speed > 0.08) {
+      phase += dt * speed * 4.8;
+      const swing = Math.sin(phase) * 0.56;
+      leftLeg.rotation.x = swing;
+      rightLeg.rotation.x = -swing;
+      leftArm.rotation.x = -swing * 0.72;
+      rightArm.rotation.x = swing * 0.72;
+      body.position.y = Math.abs(Math.sin(phase)) * 0.045;
+    } else {
+      const relax = Math.min(1, dt * 10);
+      leftLeg.rotation.x *= 1 - relax;
+      rightLeg.rotation.x *= 1 - relax;
+      leftArm.rotation.x *= 1 - relax;
+      rightArm.rotation.x *= 1 - relax;
+      body.position.y *= 1 - relax;
+    }
+  }
+  return { mesh: root, updateWalk };
+}
+
+// ============================================================
+// 8. TRAFFIC SIGNAL CONTROLLER (CONFLICT INTERLOCK + EMERGENCY PRIORITY)
+// ============================================================
+const AUTO_PHASES = [
+  { name: 'NS_GREEN', label: 'N-S Green', duration: 11.0, states: { north: 'green', south: 'green', east: 'red', west: 'red' } },
+  { name: 'NS_YELLOW', label: 'N-S Yellow', duration: 2.6, states: { north: 'yellow', south: 'yellow', east: 'red', west: 'red' } },
+  { name: 'ALL_RED_1', label: 'All-Red Clear', duration: 1.6, states: { north: 'red', south: 'red', east: 'red', west: 'red' } },
+  { name: 'EW_GREEN', label: 'E-W Green', duration: 11.0, states: { north: 'red', south: 'red', east: 'green', west: 'green' } },
+  { name: 'EW_YELLOW', label: 'E-W Yellow', duration: 2.6, states: { north: 'red', south: 'red', east: 'yellow', west: 'yellow' } },
+  { name: 'ALL_RED_2', label: 'All-Red Clear', duration: 1.6, states: { north: 'red', south: 'red', east: 'red', west: 'red' } }
+];
+const MANUAL_YELLOW_DURATION = 2.2;
+const MANUAL_ALL_RED_DURATION = 1.5;
+const EMERGENCY_MIN_GREEN_ELAPSED = 2.0;
+const EMERGENCY_YELLOW_DURATION = 2.5;
+const EMERGENCY_ALL_RED_DURATION = 1.6;
+const EMERGENCY_EXIT_YELLOW_DURATION = 2.0;
+const EMERGENCY_EXIT_ALL_RED_DURATION = 1.4;
+const VALID_STATES = new Set(['red', 'yellow', 'green']);
+const NS_DIRS = ['north', 'south'];
+const EW_DIRS = ['east', 'west'];
+function axisOf(dir) { return dir === 'north' || dir === 'south' ? 'NS' : 'EW'; }
+function opposingDirsOf(dir) { return axisOf(dir) === 'NS' ? EW_DIRS : NS_DIRS; }
+
+class TrafficSignalController {
+  constructor() {
+    this.mode = 'auto';
+    this.phaseIndex = 0;
+    this.phaseTimer = 0;
+    this.phaseLabel = AUTO_PHASES[0].label;
+    this.pendingTransition = null;
+    this.emergencyPriority = null;
+    this.states = { north: 'green', south: 'green', east: 'red', west: 'red' };
+    this.listeners = new Set();
+  }
+  onChange(cb) { this.listeners.add(cb); cb(this.getSnapshot()); return () => this.listeners.delete(cb); }
+  emit() { const snap = this.getSnapshot(); this.listeners.forEach((fn) => fn(snap)); }
+  getSnapshot() {
+    return {
+      mode: this.mode,
+      phaseLabel: this.phaseLabel,
+      transitioning: Boolean(this.pendingTransition) || Boolean(this.emergencyPriority),
+      emergencyStage: this.emergencyPriority ? this.emergencyPriority.stage : null,
+      emergencyDirection: this.emergencyPriority ? this.emergencyPriority.direction : null,
+      states: { ...this.states }
+    };
+  }
+  getState(dir) { return this.states[dir] || 'red'; }
+  isCrosswalkWalkable(arm) {
+    if (this.emergencyPriority && this.emergencyPriority.stage !== 'exit_all_red') {
+      if (axisOf(arm) === axisOf(this.emergencyPriority.direction)) return false;
+    }
+    if (arm === 'north' || arm === 'south') return this.states.north === 'red' && this.states.south === 'red';
+    return this.states.east === 'red' && this.states.west === 'red';
+  }
+  requestEmergencyPriority(direction) {
+    const dir = String(direction || '').toLowerCase();
+    if (!DIRECTIONS.includes(dir)) return false;
+    if (this.emergencyPriority && this.emergencyPriority.direction === dir &&
+        this.emergencyPriority.stage !== 'exit_yellow' && this.emergencyPriority.stage !== 'exit_all_red') return true;
+    const resumeMode = this.emergencyPriority ? this.emergencyPriority.resumeMode : this.mode;
+    this.pendingTransition = null;
+    if (this.states[dir] === 'green' && opposingDirsOf(dir).every((d) => this.states[d] === 'red')) {
+      this.emergencyPriority = { direction: dir, stage: 'priority_green', timer: 0, resumeMode };
+      this.phaseLabel = `Emergency Green (${dir.toUpperCase()})`;
+      this.emit();
+      return true;
+    }
+    this.emergencyPriority = { direction: dir, stage: 'waiting_safe_phase', timer: 0, resumeMode };
+    this.phaseLabel = `Emergency Wait (${dir.toUpperCase()})`;
+    this.emit();
+    return true;
+  }
+  releaseEmergencyPriority(immediate = false) {
+    if (!this.emergencyPriority) return;
+    const { direction, stage, resumeMode } = this.emergencyPriority;
+    if (immediate) { this.emergencyPriority = null; this.finishResumeNormal(resumeMode, direction); return; }
+    if (stage === 'exit_yellow' || stage === 'exit_all_red') return;
+    if (this.states[direction] === 'green') {
+      DIRECTIONS.forEach((d) => { if (this.states[d] === 'green') this.states[d] = 'yellow'; });
+      this.emergencyPriority = { direction, stage: 'exit_yellow', timer: EMERGENCY_EXIT_YELLOW_DURATION, resumeMode };
+      this.phaseLabel = 'Priority Exit (Yellow)';
+      this.emit();
+      return;
+    }
+    this.emergencyPriority = null;
+    this.finishResumeNormal(resumeMode, direction);
+  }
+  finishResumeNormal(resumeMode, lastEmergencyDir) {
+    this.mode = resumeMode || 'auto';
+    if (this.mode === 'auto') {
+      const nextIdx = axisOf(lastEmergencyDir) === 'NS' ? 3 : 0;
+      this.phaseIndex = nextIdx;
+      this.phaseTimer = 0;
+      this.applyPhase(AUTO_PHASES[nextIdx]);
+    } else {
+      this.phaseLabel = this.computeManualLabel();
+      this.emit();
+    }
+  }
+  setMode(mode) {
+    if (mode !== 'auto' && mode !== 'manual') return;
+    if (this.emergencyPriority) { this.emergencyPriority.resumeMode = mode; return; }
+    if (this.mode === mode && !this.pendingTransition) return;
+    this.pendingTransition = null;
+    this.mode = mode;
+    if (mode === 'auto') { this.phaseIndex = 2; this.phaseTimer = 0.4; this.applyPhase(AUTO_PHASES[2]); }
+    else { this.phaseLabel = this.computeManualLabel(); this.emit(); }
+  }
+  setDirection(direction, state) {
+    const dir = String(direction || '').toLowerCase(), st = String(state || '').toLowerCase();
+    if (!DIRECTIONS.includes(dir) || !VALID_STATES.has(st)) return false;
+    this.emergencyPriority = null;
+    const target = { ...this.states, [dir]: st };
+    if (st !== 'red') opposingDirsOf(dir).forEach((opp) => { target[opp] = 'red'; });
+    return this.applyTargetSafely(target);
+  }
+  setMultiple(stateMap) {
+    if (!stateMap || typeof stateMap !== 'object') return false;
+    this.emergencyPriority = null;
+    const target = { ...this.states };
+    let changed = false;
+    DIRECTIONS.forEach((dir) => {
+      if (stateMap[dir] !== undefined) {
+        const st = String(stateMap[dir]).toLowerCase();
+        if (VALID_STATES.has(st)) { target[dir] = st; changed = true; }
+      }
+    });
+    if (!changed) return false;
+    const nsActive = target.north !== 'red' || target.south !== 'red';
+    const ewActive = target.east !== 'red' || target.west !== 'red';
+    if (nsActive && ewActive) {
+      if (this.states.north !== 'red' || this.states.south !== 'red') { target.north = 'red'; target.south = 'red'; }
+      else { target.east = 'red'; target.west = 'red'; }
+    }
+    return this.applyTargetSafely(target);
+  }
+  setPhasePreset(name) {
+    const key = String(name || '').toUpperCase();
+    this.emergencyPriority = null;
+    if (key === 'NS_GREEN') return this.applyTargetSafely({ north: 'green', south: 'green', east: 'red', west: 'red' });
+    if (key === 'EW_GREEN') return this.applyTargetSafely({ north: 'red', south: 'red', east: 'green', west: 'green' });
+    if (key === 'ALL_RED') return this.applyTargetSafely({ north: 'red', south: 'red', east: 'red', west: 'red' });
+    return false;
+  }
+  applyTargetSafely(target) {
+    this.mode = 'manual';
+    this.pendingTransition = null;
+    const targetNs = target.north !== 'red' || target.south !== 'red';
+    const targetEw = target.east !== 'red' || target.west !== 'red';
+    const currNs = this.states.north !== 'red' || this.states.south !== 'red';
+    const currEw = this.states.east !== 'red' || this.states.west !== 'red';
+    if ((targetNs && currEw) || (targetEw && currNs)) {
+      const clearingDirs = currNs ? NS_DIRS : EW_DIRS;
+      if (clearingDirs.some((d) => this.states[d] === 'green')) {
+        clearingDirs.forEach((d) => { if (this.states[d] === 'green') this.states[d] = 'yellow'; });
+        this.pendingTransition = { stage: 'yellow', timer: MANUAL_YELLOW_DURATION, target };
+        this.phaseLabel = 'Clearing (Yellow)';
+        this.emit();
+        return true;
+      }
+      DIRECTIONS.forEach((d) => { this.states[d] = 'red'; });
+      this.pendingTransition = { stage: 'all_red', timer: MANUAL_ALL_RED_DURATION, target };
+      this.phaseLabel = 'All-Red Clear';
+      this.emit();
+      return true;
+    }
+    DIRECTIONS.forEach((d) => { this.states[d] = target[d]; });
+    this.phaseLabel = this.computeManualLabel();
+    this.emit();
+    return true;
+  }
+  computeManualLabel() {
+    if (DIRECTIONS.every((d) => this.states[d] === 'red')) return 'All Red';
+    if (this.states.north === 'green' && this.states.south === 'green') return 'Manual (N-S Green)';
+    if (this.states.east === 'green' && this.states.west === 'green') return 'Manual (E-W Green)';
+    return 'Manual';
+  }
+  applyPhase(phase) { DIRECTIONS.forEach((d) => { this.states[d] = phase.states[d]; }); this.phaseLabel = phase.label; this.emit(); }
+  update(dt, context = {}) {
+    if (this.emergencyPriority) { this.updateEmergencyPriority(dt, context); return; }
+    if (this.pendingTransition) {
+      this.pendingTransition.timer -= dt;
+      if (this.pendingTransition.timer <= 0) {
+        if (this.pendingTransition.stage === 'yellow') {
+          DIRECTIONS.forEach((d) => { this.states[d] = 'red'; });
+          this.pendingTransition.stage = 'all_red';
+          this.pendingTransition.timer = MANUAL_ALL_RED_DURATION;
+          this.phaseLabel = 'All-Red Clear';
+          this.emit();
+        } else {
+          const finalTarget = this.pendingTransition.target;
+          this.pendingTransition = null;
+          DIRECTIONS.forEach((d) => { this.states[d] = finalTarget[d]; });
+          this.phaseLabel = this.computeManualLabel();
+          this.emit();
+        }
+      }
+      return;
+    }
+    if (this.mode !== 'auto') return;
+    this.phaseTimer += dt;
+    if (this.phaseTimer >= AUTO_PHASES[this.phaseIndex].duration) {
+      this.phaseTimer = 0;
+      this.phaseIndex = (this.phaseIndex + 1) % AUTO_PHASES.length;
+      this.applyPhase(AUTO_PHASES[this.phaseIndex]);
+    }
+  }
+  updateEmergencyPriority(dt, context) {
+    const ep = this.emergencyPriority;
+    const emAxis = axisOf(ep.direction);
+    const oppAxis = emAxis === 'NS' ? 'EW' : 'NS';
+    const hasPedsOnEmAxis = context.pedestriansCrossingAxis ? context.pedestriansCrossingAxis(emAxis) : false;
+    const hasOppVehiclesInBox = context.vehiclesInBoxOnAxis ? context.vehiclesInBoxOnAxis(oppAxis) : false;
+
+    if (ep.stage === 'waiting_safe_phase') {
+      this.phaseTimer += dt;
+      ep.timer += dt;
+      const minGreenSatisfied = this.mode !== 'auto' || this.phaseTimer >= EMERGENCY_MIN_GREEN_ELAPSED ||
+        AUTO_PHASES[this.phaseIndex].name.includes('YELLOW') || AUTO_PHASES[this.phaseIndex].name.includes('ALL_RED');
+      if (!minGreenSatisfied || hasPedsOnEmAxis) {
+        const nextLabel = hasPedsOnEmAxis ? `Waiting Pedestrians (${ep.direction.toUpperCase()})` : `Completing Safe Phase (${ep.direction.toUpperCase()})`;
+        if (this.phaseLabel !== nextLabel) { this.phaseLabel = nextLabel; this.emit(); }
+        return;
+      }
+      if (DIRECTIONS.some((d) => this.states[d] === 'green')) {
+        DIRECTIONS.forEach((d) => { if (this.states[d] === 'green') this.states[d] = 'yellow'; });
+        ep.stage = 'clearing_yellow';
+        ep.timer = EMERGENCY_YELLOW_DURATION;
+        this.phaseLabel = `Emergency Yellow (${ep.direction.toUpperCase()})`;
+        this.emit();
+      } else if (DIRECTIONS.some((d) => this.states[d] === 'yellow')) {
+        ep.stage = 'clearing_yellow';
+        ep.timer = 1.5;
+        this.phaseLabel = `Emergency Yellow (${ep.direction.toUpperCase()})`;
+        this.emit();
+      } else {
+        DIRECTIONS.forEach((d) => { this.states[d] = 'red'; });
+        ep.stage = 'clearing_all_red';
+        ep.timer = EMERGENCY_ALL_RED_DURATION;
+        this.phaseLabel = `Emergency All-Red (${ep.direction.toUpperCase()})`;
+        this.emit();
+      }
+      return;
+    }
+    if (ep.stage === 'clearing_yellow') {
+      ep.timer -= dt;
+      if (ep.timer <= 0) {
+        DIRECTIONS.forEach((d) => { this.states[d] = 'red'; });
+        ep.stage = 'clearing_all_red';
+        ep.timer = EMERGENCY_ALL_RED_DURATION;
+        this.phaseLabel = `Emergency All-Red (${ep.direction.toUpperCase()})`;
+        this.emit();
+      }
+      return;
+    }
+    if (ep.stage === 'clearing_all_red') {
+      ep.timer -= dt;
+      if (ep.timer <= 0 && !hasOppVehiclesInBox && !hasPedsOnEmAxis) {
+        DIRECTIONS.forEach((d) => { this.states[d] = d === ep.direction ? 'green' : 'red'; });
+        ep.stage = 'priority_green';
+        ep.timer = 0;
+        this.phaseLabel = `Emergency Green (${ep.direction.toUpperCase()})`;
+        this.emit();
+      }
+      return;
+    }
+    if (ep.stage === 'priority_green') return;
+    if (ep.stage === 'exit_yellow') {
+      ep.timer -= dt;
+      if (ep.timer <= 0) {
+        DIRECTIONS.forEach((d) => { this.states[d] = 'red'; });
+        ep.stage = 'exit_all_red';
+        ep.timer = EMERGENCY_EXIT_ALL_RED_DURATION;
+        this.phaseLabel = 'All-Red Clear';
+        this.emit();
+      }
+      return;
+    }
+    if (ep.stage === 'exit_all_red') {
+      ep.timer -= dt;
+      if (ep.timer <= 0) {
+        const { resumeMode, direction } = ep;
+        this.emergencyPriority = null;
+        this.finishResumeNormal(resumeMode, direction);
+      }
+    }
+  }
+  reset() { this.pendingTransition = null; this.emergencyPriority = null; this.mode = 'auto'; this.phaseIndex = 0; this.phaseTimer = 0; this.applyPhase(AUTO_PHASES[0]); }
+}
+
+// ============================================================
+// 9. VEHICLE MANAGER (SINGLE-LANE DEADLOCK-FREE + AMBULANCE CONTROL)
+// ============================================================
+const VEHICLE_SPECS = [
+  { type: 'car', weight: 0.49, maxSpeed: 10.8, accel: 4.0, decel: 7.5 },
+  { type: 'suv', weight: 0.21, maxSpeed: 10.3, accel: 3.8, decel: 7.2 },
+  { type: 'motorcycle', weight: 0.13, maxSpeed: 11.6, accel: 4.6, decel: 8.2 },
+  { type: 'truck', weight: 0.09, maxSpeed: 8.5, accel: 2.8, decel: 6.0 },
+  { type: 'bus', weight: 0.072, maxSpeed: 8.6, accel: 2.9, decel: 6.0 },
+  { type: 'police', weight: 0.008, maxSpeed: 10.8, accel: 4.0, decel: 7.5 },
+  { type: 'ambulance', weight: 0.0, maxSpeed: 11.0, accel: 4.2, decel: 7.6 }
+];
+const SPEC_BY_TYPE = Object.fromEntries(VEHICLE_SPECS.map((s) => [s.type, s]));
+const APPROX_LENGTH_BY_TYPE = { car: 4.35, suv: 4.55, motorcycle: 2.15, truck: 8.4, bus: 9.4, police: 4.6, ambulance: 5.65 };
+const MIN_STANDSTILL_GAP = 2.5;
+const TIME_HEADWAY = 0.95;
+
+function pickOrdinarySpec() {
+  const pool = VEHICLE_SPECS.filter((s) => s.weight > 0);
+  const total = pool.reduce((sum, s) => sum + s.weight, 0);
+  let r = Math.random() * total;
+  for (const spec of pool) { r -= spec.weight; if (r <= 0) return spec; }
+  return pool[0];
+}
+
+function obbsOverlap(a, b, padLen = 0.45, padWid = 0.25) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const maxR = (a.length + b.length) * 0.55 + (a.width + b.width) * 0.55 + padLen;
+  if (dx * dx + dz * dz > maxR * maxR) return false;
+  const aHL = a.length * 0.5 + padLen * 0.5, aHW = a.width * 0.5 + padWid * 0.5;
+  const bHL = b.length * 0.5 + padLen * 0.5, bHW = b.width * 0.5 + padWid * 0.5;
+  const aFx = a.dirX, aFz = a.dirZ, aRx = -a.dirZ, aRz = a.dirX;
+  const bFx = b.dirX, bFz = b.dirZ, bRx = -b.dirZ, bRz = b.dirX;
+  const axes = [[aFx, aFz], [aRx, aRz], [bFx, bFz], [bRx, bRz]];
+  for (let i = 0; i < 4; i++) {
+    const ax = axes[i][0], az = axes[i][1];
+    const centerDist = Math.abs(dx * ax + dz * az);
+    const projA = aHL * Math.abs(aFx * ax + aFz * az) + aHW * Math.abs(aRx * ax + aRz * az);
+    const projB = bHL * Math.abs(bFx * ax + bFz * az) + bHW * Math.abs(bRx * ax + bRz * az);
+    if (centerDist > projA + projB) return false;
+  }
+  return true;
+}
+
+class VehicleManager {
+  constructor(scene, roadNetwork, signalController) {
+    this.scene = scene;
+    this.roadNetwork = roadNetwork;
+    this.signalController = signalController;
+    this.group = new THREE.Group();
+    this.scene.add(this.group);
+    this.vehicles = [];
+    this.nextId = 1;
+    this.flashTime = 0;
+    this.activeAmbulance = null;
+    this.emergencyTestMode = false;
+    this.lastAmbulanceNotice = 'No active ambulance. Automatic spawning is disabled.';
+    this.density = { north: 50, south: 50, east: 50, west: 50 };
+    this.spawnTimers = { north: 0.6, south: 1.0, east: 0.8, west: 1.2 };
+  }
+  setDensity(dir, val) { if (this.density[dir] !== undefined) this.density[dir] = Math.max(0, Math.min(100, Number(val) || 0)); }
+  setEmergencyTestMode(enabled) {
+    this.emergencyTestMode = Boolean(enabled);
+    if (!this.emergencyTestMode) this.signalController.releaseEmergencyPriority(false);
+    else if (this.activeAmbulance && !this.hasAmbulanceExitedIntersection(this.activeAmbulance)) {
+      this.signalController.requestEmergencyPriority(this.activeAmbulance.approach);
+    }
+  }
+  getCount() { return this.vehicles.length; }
+  getActiveVehicles() { return this.vehicles; }
+  hasVehiclesInBoxOnAxis(axis) {
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
+      if (axisOf(v.approach) !== axis) continue;
+      if (v.s + v.length * 0.5 > v.route.boxEntryS - 0.5 && v.s - v.length * 0.5 < v.route.boxExitS + 0.5) return true;
+    }
+    return false;
+  }
+  hasAmbulanceExitedIntersection(amb) { return !amb || amb.s - amb.length * 0.5 >= amb.route.clearS; }
+  getAmbulanceStatus() {
+    if (!this.activeAmbulance) {
+      return { active: false, direction: null, mode: this.emergencyTestMode ? 'emergency' : 'normal', badge: 'Idle', badgeClass: 'badge-offline', detail: this.lastAmbulanceNotice };
+    }
+    const dirLabel = this.activeAmbulance.approach.toUpperCase();
+    if (this.hasAmbulanceExitedIntersection(this.activeAmbulance)) {
+      return { active: true, direction: this.activeAmbulance.approach, mode: this.emergencyTestMode ? 'emergency' : 'normal', badge: 'Cleared', badgeClass: 'badge-running', detail: `Ambulance (${dirLabel}) exited intersection — normal traffic resumed.` };
+    }
+    if (!this.emergencyTestMode) {
+      return { active: true, direction: this.activeAmbulance.approach, mode: 'normal', badge: `${dirLabel} · Normal`, badgeClass: 'badge-connecting', detail: `Ambulance on ${dirLabel} lane following normal traffic signals.` };
+    }
+    const snap = this.signalController.getSnapshot();
+    const stageTextMap = {
+      waiting_safe_phase: `Priority requested (${dirLabel}) — completing safe phase & pedestrian crossing.`,
+      clearing_yellow: `Priority clearing (${dirLabel}) — yellow phase active.`,
+      clearing_all_red: `Priority clearing (${dirLabel}) — all-red clearance active.`,
+      priority_green: `Priority active (${dirLabel}) — green granted to ambulance.`,
+      exit_yellow: 'Ambulance cleared — resuming normal traffic.',
+      exit_all_red: 'Ambulance cleared — all-red before resuming normal traffic.'
+    };
+    const stageBadgeMap = {
+      waiting_safe_phase: 'Waiting Safe', clearing_yellow: 'Yellow Clear', clearing_all_red: 'All-Red Clear',
+      priority_green: `${dirLabel} Green`, exit_yellow: 'Resuming', exit_all_red: 'Resuming'
+    };
+    return {
+      active: true, direction: this.activeAmbulance.approach, mode: 'emergency',
+      badge: stageBadgeMap[snap.emergencyStage] || `${dirLabel} Priority`,
+      badgeClass: snap.emergencyStage === 'priority_green' ? 'badge-running' : 'badge-paused',
+      detail: stageTextMap[snap.emergencyStage] || `Emergency Test Mode active for ${dirLabel}.`
+    };
+  }
+  spawnAmbulance(direction = 'north') {
+    const dir = DIRECTIONS.includes(direction) ? direction : 'north';
+    if (this.activeAmbulance) return { ok: false, message: `Ambulance already active on ${this.activeAmbulance.approach.toUpperCase()} road.` };
+    if (!this.hasEntrySpace(dir, APPROX_LENGTH_BY_TYPE.ambulance, 0, true)) {
+      return { ok: false, message: `${dir.toUpperCase()} incoming lane entry is full right now — wait a moment.` };
+    }
+    const spawned = this.spawnVehicleOnLane(dir, 'ambulance', 0, true);
+    if (!spawned) return { ok: false, message: `Could not insert ambulance on ${dir.toUpperCase()} lane.` };
+    this.activeAmbulance = spawned;
+    this.lastAmbulanceNotice = `Ambulance inserted on ${dir.toUpperCase()} incoming lane.`;
+    if (this.emergencyTestMode) this.signalController.requestEmergencyPriority(dir);
+    return { ok: true, vehicle: spawned, message: this.lastAmbulanceNotice };
+  }
+  removeAmbulance() {
+    if (!this.activeAmbulance) { this.lastAmbulanceNotice = 'No active ambulance to remove.'; return { ok: false, message: this.lastAmbulanceNotice }; }
+    const idx = this.vehicles.indexOf(this.activeAmbulance);
+    const dir = this.activeAmbulance.approach.toUpperCase();
+    if (idx !== -1) { this.group.remove(this.activeAmbulance.mesh); this.vehicles.splice(idx, 1); }
+    this.activeAmbulance = null;
+    this.lastAmbulanceNotice = `Ambulance (${dir}) removed.`;
+    if (this.signalController.getSnapshot().emergencyStage) this.signalController.releaseEmergencyPriority(false);
+    return { ok: true, message: this.lastAmbulanceNotice };
+  }
+  seedInitialTraffic() {
+    DIRECTIONS.forEach((dir) => {
+      const d = this.density[dir];
+      if (d <= 0) return;
+      const count = Math.max(1, Math.min(3, Math.round(d / 32)));
+      let cursorS = 10;
+      for (let i = 0; i < count; i++) {
+        const spec = pickOrdinarySpec();
+        const len = APPROX_LENGTH_BY_TYPE[spec.type] || 4.5;
+        if (cursorS + len * 0.5 >= 58) break;
+        const v = this.spawnVehicleOnLane(dir, spec.type, cursorS);
+        if (v) cursorS += v.length + 11 + Math.random() * 4;
+      }
+    });
+  }
+  hasEntrySpace(approach, vehicleLength, startS = 0, ignoreSoftQueueCap = false) {
+    const laneVehicles = this.vehicles.filter((v) => v.approach === approach);
+    const extraBuffer = ignoreSoftQueueCap ? 0.8 : 3.0;
+    for (let i = 0; i < laneVehicles.length; i++) {
+      const other = laneVehicles[i];
+      if (Math.abs(other.s - startS) < (vehicleLength + other.length) * 0.5 + MIN_STANDSTILL_GAP + extraBuffer) return false;
+    }
+    if (ignoreSoftQueueCap) return true;
+    const occupied = laneVehicles.filter((v) => v.s < v.route.stopLineS).reduce((sum, v) => sum + v.length + MIN_STANDSTILL_GAP + 1.2, 0);
+    return occupied + vehicleLength + MIN_STANDSTILL_GAP <= 52.0;
+  }
+  spawnVehicleOnLane(approach, forcedType = null, startS = 0, ignoreSoftQueueCap = false) {
+    const spec = forcedType && SPEC_BY_TYPE[forcedType] ? SPEC_BY_TYPE[forcedType] : pickOrdinarySpec();
+    if (!this.hasEntrySpace(approach, APPROX_LENGTH_BY_TYPE[spec.type] || 4.5, startS, ignoreSoftQueueCap)) return null;
+    const route = getRouteForApproach(this.roadNetwork.routes, approach);
+    const sample = route.sample(startS);
+    const built = createVehicleMesh(spec.type);
+    const vehicle = {
+      id: this.nextId++, type: spec.type, isAmbulance: spec.type === 'ambulance', approach, route, s: startS,
+      speed: spec.maxSpeed * 0.65, maxSpeed: spec.maxSpeed * (0.95 + Math.random() * 0.08),
+      accel: spec.accel, decel: spec.decel,
+      length: built.length, width: built.width, wheelRadius: built.wheelRadius,
+      wheels: built.wheels, brakeMat: built.brakeMat, flashers: built.flashers, mesh: built.mesh,
+      x: sample.x, z: sample.z, dirX: sample.dirX, dirZ: sample.dirZ, braking: false, priorityReleased: false
+    };
+    vehicle.mesh.position.set(sample.x, 0, sample.z);
+    vehicle.mesh.rotation.y = Math.atan2(sample.dirX, sample.dirZ);
+    this.group.add(vehicle.mesh);
+    this.vehicles.push(vehicle);
+    return vehicle;
+  }
+  update(dt, pedestrians = []) {
+    this.flashTime += dt;
+    this.updateSpawning(dt);
+    this.updateEmergencyPriorityTracking();
+    const byLane = { north: [], south: [], east: [], west: [] };
+    for (let i = 0; i < this.vehicles.length; i++) byLane[this.vehicles[i].approach].push(this.vehicles[i]);
+    DIRECTIONS.forEach((dir) => {
+      const lane = byLane[dir];
+      lane.sort((a, b) => b.s - a.s);
+      for (let idx = 0; idx < lane.length; idx++) this.stepVehicle(lane[idx], idx > 0 ? lane[idx - 1] : null, dt, pedestrians);
+    });
+    for (let i = this.vehicles.length - 1; i >= 0; i--) {
+      const v = this.vehicles[i];
+      if (v.s >= v.route.totalLength) {
+        if (v === this.activeAmbulance) {
+          this.activeAmbulance = null;
+          this.lastAmbulanceNotice = `Ambulance (${v.approach.toUpperCase()}) completed route.`;
+          this.signalController.releaseEmergencyPriority(false);
+        }
+        this.group.remove(v.mesh);
+        this.vehicles.splice(i, 1);
+      }
+    }
+  }
+  updateEmergencyPriorityTracking() {
+    const amb = this.activeAmbulance;
+    if (!amb || !this.emergencyTestMode) return;
+    if (!this.hasAmbulanceExitedIntersection(amb)) {
+      if (!this.signalController.getSnapshot().emergencyStage) this.signalController.requestEmergencyPriority(amb.approach);
+    } else if (!amb.priorityReleased) {
+      amb.priorityReleased = true;
+      this.lastAmbulanceNotice = `Ambulance (${amb.approach.toUpperCase()}) exited intersection — normal traffic resumed.`;
+      this.signalController.releaseEmergencyPriority(false);
+    }
+  }
+  stepVehicle(v, leader, dt, pedestrians) {
+    const desiredSpeed = this.computeSafeTargetSpeed(v, leader, pedestrians);
+    const prevSpeed = v.speed;
+    if (desiredSpeed > v.speed) v.speed = Math.min(desiredSpeed, v.speed + v.accel * dt);
+    else v.speed = Math.max(desiredSpeed, v.speed - (desiredSpeed === 0 ? v.decel * 2.2 : v.decel * 1.55) * dt);
+    if (v.speed < 0.04 && desiredSpeed < 0.06) v.speed = 0;
+
+    let ds = v.speed * dt;
+    let nextS = v.s + ds;
+
+    if (leader) {
+      const maxSBehind = leader.s - (leader.length * 0.5 + v.length * 0.5 + MIN_STANDSTILL_GAP * 0.78);
+      if (nextS > maxSBehind) { nextS = Math.max(v.s, maxSBehind); ds = nextS - v.s; v.speed = Math.min(v.speed, leader.speed); if (ds < 0.0005) v.speed = 0; }
+    }
+    const frontS = v.s + v.length * 0.5;
+    if (this.signalController.getState(v.approach) === 'red' && frontS <= v.route.stopLineS + 0.05) {
+      const maxAtStop = v.route.stopLineS - v.length * 0.5 - 0.35;
+      if (nextS > maxAtStop) { nextS = Math.max(v.s, maxAtStop); ds = nextS - v.s; v.speed = 0; }
+    }
+    const nextPose = v.route.sample(nextS);
+    if (ds > 0.0001 && this.wouldOverlapPerpendicularVehicle(v, nextPose)) { nextS = v.s; ds = 0; v.speed = 0; }
+    else { v.s = nextS; v.x = nextPose.x; v.z = nextPose.z; v.dirX = nextPose.dirX; v.dirZ = nextPose.dirZ; }
+
+    v.braking = v.speed < 0.35 || v.speed < prevSpeed - 0.03;
+    v.mesh.position.set(v.x, 0, v.z);
+    v.mesh.rotation.y = Math.atan2(v.dirX, v.dirZ);
+    if (ds > 0.0001) { const dAngle = ds / v.wheelRadius; for (const w of v.wheels) w.rotation.x += dAngle; }
+    v.brakeMat.emissiveIntensity = v.braking ? 2.4 : 0.32;
+    if (v.flashers) {
+      const pulse = Math.floor((this.flashTime * 7.0 + v.id) % 2) === 0;
+      v.flashers.redFlashMat.emissiveIntensity = pulse ? 3.5 : 0.15;
+      v.flashers.blueFlashMat.emissiveIntensity = pulse ? 0.15 : 3.5;
+    }
+  }
+  wouldOverlapPerpendicularVehicle(v, pose) {
+    if (Math.abs(pose.x) > ROAD_HALF_WIDTH + 3.0 || Math.abs(pose.z) > ROAD_HALF_WIDTH + 3.0) return false;
+    const vAxis = axisOf(v.approach);
+    const candidate = { x: pose.x, z: pose.z, dirX: pose.dirX, dirZ: pose.dirZ, length: v.length, width: v.width };
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const other = this.vehicles[i];
+      if (other === v || axisOf(other.approach) === vAxis) continue;
+      if (obbsOverlap(candidate, other, 0.55, 0.3)) return true;
+    }
+    return false;
+  }
+  computeSafeTargetSpeed(v, leader, pedestrians) {
+    let targetSpeed = v.maxSpeed;
+    const frontS = v.s + v.length * 0.5;
+    const distToStop = v.route.stopLineS - frontS;
+    const behindStopLine = frontS <= v.route.stopLineS + 0.05;
+
+    if (leader) {
+      const bumperGap = (leader.s - v.s) - (leader.length * 0.5 + v.length * 0.5);
+      const safeDynamicGap = MIN_STANDSTILL_GAP + v.speed * TIME_HEADWAY;
+      if (bumperGap <= MIN_STANDSTILL_GAP) return 0;
+      if (bumperGap < safeDynamicGap + 9.0) {
+        const avail = Math.max(0, bumperGap - (MIN_STANDSTILL_GAP - 0.1));
+        const brakeLimit = Math.sqrt(2 * v.decel * 0.65 * avail);
+        const ratio = Math.min(1, avail / Math.max(1.0, safeDynamicGap));
+        const followLimit = leader.speed + (v.maxSpeed - leader.speed) * ratio * ratio;
+        targetSpeed = Math.min(targetSpeed, Math.max(0, Math.min(brakeLimit, followLimit)));
+      }
+    }
+
+    if (behindStopLine && distToStop < 28) {
+      const stopTargetGap = distToStop - 0.4;
+      const lightState = this.signalController.getState(v.approach);
+      if (lightState === 'red') {
+        if (stopTargetGap <= 0.15) return 0;
+        targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, 2 * v.decel * 0.68 * stopTargetGap)));
+      } else if (lightState === 'yellow') {
+        const stoppingDist = (v.speed * v.speed) / (2 * v.decel * 0.8) + 0.8;
+        if (stopTargetGap >= stoppingDist || v.speed < 2.8) {
+          if (stopTargetGap <= 0.15) return 0;
+          targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, 2 * v.decel * 0.78 * stopTargetGap)));
+        }
+      } else if (lightState === 'green' && distToStop < 11) {
+        const oppAxis = axisOf(v.approach) === 'NS' ? 'EW' : 'NS';
+        const crossInBox = this.hasVehiclesInBoxOnAxis(oppAxis);
+        let exitBlocked = false;
+        if (leader && (leader.s - leader.length * 0.5) < (v.route.boxExitS + v.length + MIN_STANDSTILL_GAP) && leader.speed < 2.5) {
+          exitBlocked = true;
+        }
+        if (crossInBox || exitBlocked) {
+          if (stopTargetGap <= 0.2) return 0;
+          targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, 2 * v.decel * 0.72 * stopTargetGap)));
+        }
+      }
+    }
+
+    if (pedestrians && pedestrians.length > 0 && Math.abs(v.x) < 13 && Math.abs(v.z) < 13) {
+      for (let p = 0; p < pedestrians.length; p++) {
+        const ped = pedestrians[p];
+        if (!ped.isOnRoad) continue;
+        const dx = ped.x - v.x, dz = ped.z - v.z;
+        const fwd = dx * v.dirX + dz * v.dirZ;
+        const lat = Math.abs(-dx * v.dirZ + dz * v.dirX);
+        if (fwd > v.length * 0.35 && fwd < v.length * 0.5 + 5.5 && lat < v.width * 0.6 + 1.0) {
+          const gap = fwd - v.length * 0.5;
+          if (gap <= 1.8) return 0;
+          targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, 2 * v.decel * 0.75 * (gap - 1.3))));
+        }
+      }
+    }
+    return Math.max(0, targetSpeed);
+  }
+  updateSpawning(dt) {
+    DIRECTIONS.forEach((dir) => {
+      const d = this.density[dir];
+      if (d <= 0) return;
+      this.spawnTimers[dir] -= dt;
+      if (this.spawnTimers[dir] <= 0) {
+        this.spawnVehicleOnLane(dir, null, 0);
+        this.spawnTimers[dir] = Math.max(1.3, (6.2 - (d / 100) * 4.6) * (0.8 + Math.random() * 0.4));
+      }
+    });
+  }
+  reset() {
+    for (const v of this.vehicles) this.group.remove(v.mesh);
+    this.vehicles = [];
+    this.activeAmbulance = null;
+    this.lastAmbulanceNotice = 'No active ambulance. Automatic spawning is disabled.';
+    this.flashTime = 0;
+    this.seedInitialTraffic();
+  }
+}
+
+// ============================================================
+// 10. PEDESTRIAN MANAGER
+// ============================================================
+class PedestrianManager {
+  constructor(scene, roadNetwork, signalController) {
+    this.scene = scene;
+    this.roadNetwork = roadNetwork;
+    this.signalController = signalController;
+    this.group = new THREE.Group();
+    this.scene.add(this.group);
+    this.pedestrians = [];
+    this.nextId = 1;
+    this.density = { north: 40, south: 40, east: 40, west: 40 };
+    this.spawnTimers = { north: 0.6, south: 1.0, east: 0.8, west: 1.2 };
+  }
+  setDensity(dir, val) { if (this.density[dir] !== undefined) this.density[dir] = Math.max(0, Math.min(100, Number(val) || 0)); }
+  getCount() { return this.pedestrians.length; }
+  getActivePedestrians() { return this.pedestrians; }
+  hasPedestriansCrossingAxis(axis) {
+    for (let i = 0; i < this.pedestrians.length; i++) {
+      if (this.pedestrians[i].isOnRoad && axisOf(this.pedestrians[i].arm) === axis) return true;
+    }
+    return false;
+  }
+
+  seedInitialPedestrians() {
+    DIRECTIONS.forEach((arm) => {
+      const d = this.density[arm];
+      if (d <= 0) return;
+      const count = Math.max(1, Math.min(3, Math.round(d / 30)));
+      for (let i = 0; i < count; i++) this.spawnOnArm(arm, ROAD_HALF_WIDTH + 3.0 + i * 5 + Math.random() * 3);
+    });
+  }
+
+  spawnOnArm(arm, initialAbs = null) {
+    const cw = this.roadNetwork.crosswalks[arm];
+    const sign = Math.random() < 0.5 ? -1 : 1;
+    const startCoord = sign * (initialAbs !== null ? initialAbs : cw.spawnAbs);
+    const travelDir = -sign;
+    const laneJitter = (Math.random() - 0.5) * 1.9;
+    const x = cw.axis === 'x' ? startCoord : cw.fixedCoord + laneJitter;
+    const z = cw.axis === 'z' ? startCoord : cw.fixedCoord + laneJitter;
+    for (const other of this.pedestrians) {
+      if (Math.hypot(other.x - x, other.z - z) < 1.3) return false;
+    }
+    const built = createPedestrianMesh();
+    const ped = {
+      id: this.nextId++, arm, axis: cw.axis, fixedPos: cw.fixedCoord + laneJitter,
+      coord: startCoord, travelDir, curbAbs: cw.curbAbs, endCoord: -sign * cw.spawnAbs,
+      walkSpeed: 1.38 + Math.random() * 0.42, currentSpeed: 0, isOnRoad: false,
+      x, z, mesh: built.mesh, updateWalk: built.updateWalk
+    };
+    this.applyPose(ped);
+    this.group.add(ped.mesh);
+    this.pedestrians.push(ped);
+    return true;
+  }
+
+  applyPose(ped) {
+    ped.x = ped.axis === 'x' ? ped.coord : ped.fixedPos;
+    ped.z = ped.axis === 'z' ? ped.coord : ped.fixedPos;
+    ped.isOnRoad = Math.abs(ped.coord) < ROAD_HALF_WIDTH + 0.15;
+    ped.mesh.position.set(ped.x, ped.isOnRoad ? 0.0 : 0.14, ped.z);
+    ped.mesh.rotation.y = Math.atan2(ped.axis === 'x' ? ped.travelDir : 0, ped.axis === 'z' ? ped.travelDir : 0);
+  }
+
+  isCrosswalkClearOfVehicles(arm, vehicles) {
+    const cw = this.roadNetwork.crosswalks[arm];
+    for (let i = 0; i < vehicles.length; i++) {
+      const v = vehicles[i];
+      if (cw.axis === 'x') {
+        if (Math.abs(v.z - cw.fixedCoord) < v.length * 0.5 + 3.2 && Math.abs(v.x) < ROAD_HALF_WIDTH + 1.2) return false;
+      } else {
+        if (Math.abs(v.x - cw.fixedCoord) < v.length * 0.5 + 3.2 && Math.abs(v.z) < ROAD_HALF_WIDTH + 1.2) return false;
+      }
+    }
+    return true;
+  }
+
+  update(dt, vehicles = []) {
+    this.updateSpawning(dt);
+    const toRemove = [];
+    for (let i = 0; i < this.pedestrians.length; i++) {
+      const ped = this.pedestrians[i];
+      let targetSpeed = ped.walkSpeed;
+      const approachingCurb = Math.sign(ped.coord) === -ped.travelDir && Math.abs(ped.coord) <= ped.curbAbs + 0.65 && Math.abs(ped.coord) >= ROAD_HALF_WIDTH + 0.1;
+      if (approachingCurb && (!this.signalController.isCrosswalkWalkable(ped.arm) || !this.isCrosswalkClearOfVehicles(ped.arm, vehicles))) {
+        targetSpeed = 0;
+      }
+      if (ped.isOnRoad) targetSpeed = ped.walkSpeed * 1.15;
+
+      if (targetSpeed > 0) {
+        for (let j = 0; j < this.pedestrians.length; j++) {
+          if (i === j) continue;
+          const other = this.pedestrians[j];
+          if (other.arm !== ped.arm) continue;
+          const ahead = (other.coord - ped.coord) * ped.travelDir;
+          if (ahead > 0 && ahead < 1.15 && Math.abs(other.fixedPos - ped.fixedPos) < 0.72) {
+            targetSpeed = ahead < 0.85 ? 0 : Math.min(targetSpeed, other.currentSpeed * 0.9);
+          }
+        }
+      }
+      ped.currentSpeed += (targetSpeed - ped.currentSpeed) * Math.min(1, dt * 8);
+      if (ped.currentSpeed < 0.03) ped.currentSpeed = 0;
+      ped.coord += ped.travelDir * ped.currentSpeed * dt;
+      this.applyPose(ped);
+      ped.updateWalk(dt, ped.currentSpeed);
+
+      if ((ped.travelDir > 0 && ped.coord >= ped.endCoord) || (ped.travelDir < 0 && ped.coord <= ped.endCoord)) {
+        toRemove.push(i);
+      }
+    }
+    for (let k = toRemove.length - 1; k >= 0; k--) {
+      const idx = toRemove[k];
+      this.group.remove(this.pedestrians[idx].mesh);
+      this.pedestrians.splice(idx, 1);
+    }
+  }
+
+  updateSpawning(dt) {
+    DIRECTIONS.forEach((arm) => {
+      const d = this.density[arm];
+      if (d <= 0) return;
+      if (this.pedestrians.filter((p) => p.arm === arm).length >= Math.max(1, Math.round((d / 100) * 10))) return;
+      this.spawnTimers[arm] -= dt;
+      if (this.spawnTimers[arm] <= 0) {
+        this.spawnOnArm(arm);
+        this.spawnTimers[arm] = Math.max(0.9, (6.2 - (d / 100) * 5.0) * (0.7 + Math.random() * 0.6));
+      }
+    });
+  }
+
+  reset() {
+    for (const p of this.pedestrians) this.group.remove(p.mesh);
+    this.pedestrians = [];
+    this.seedInitialPedestrians();
+  }
+}
+
+// ============================================================
+// 11. ARDUINO WEBSOCKET INTERFACE
+// ============================================================
+const DIR_ALIASES = { n: 'north', north: 'north', s: 'south', south: 'south', e: 'east', east: 'east', w: 'west', west: 'west' };
+const STATE_ALIASES = { r: 'red', red: 'red', y: 'yellow', yellow: 'yellow', amber: 'yellow', g: 'green', green: 'green' };
+const normalizeDir = (k) => DIR_ALIASES[String(k || '').trim().toLowerCase()] || null;
+const normalizeState = (v) => STATE_ALIASES[String(v || '').trim().toLowerCase()] || null;
+
+class ArduinoWebSocketClient {
+  constructor({ signalController, onPlaybackCommand, onAmbulanceCommand, onStatusChange, onLog }) {
+    this.signalController = signalController;
+    this.onPlaybackCommand = onPlaybackCommand;
+    this.onAmbulanceCommand = onAmbulanceCommand;
+    this.onStatusChange = onStatusChange;
+    this.onLog = onLog;
+    this.socket = null;
+    this.url = 'ws://localhost:8765';
+    this.autoReconnect = true;
+    this.shouldStayConnected = false;
+    this.reconnectTimer = null;
+    this.status = 'disconnected';
+  }
+  setStatus(status, msg) {
+    this.status = status;
+    if (this.onStatusChange) this.onStatusChange(status);
+    if (msg && this.onLog) this.onLog(msg);
+  }
+  connect(url) {
+    if (url) this.url = url.trim();
+    this.clearReconnectTimer();
+    this.shouldStayConnected = true;
+    if (this.socket) { this.socket.onclose = null; this.socket.onerror = null; this.socket.close(); this.socket = null; }
+    if (!this.url.startsWith('ws://') && !this.url.startsWith('wss://')) {
+      this.setStatus('error', 'Invalid URL: must start with ws:// or wss://');
+      this.shouldStayConnected = false;
+      return;
+    }
+    this.setStatus('connecting', `Connecting to ${this.url}...`);
+    try {
+      const ws = new WebSocket(this.url);
+      this.socket = ws;
+      ws.onopen = () => { this.setStatus('connected', `Connected to ${this.url}`); this.sendAck('connected'); };
+      ws.onmessage = (e) => this.handleMessage(e.data);
+      ws.onerror = () => this.setStatus('error', `Connection error on ${this.url}`);
+      ws.onclose = () => {
+        this.socket = null;
+        if (this.shouldStayConnected && this.autoReconnect) {
+          this.setStatus('disconnected', 'Disconnected — retrying in 3s...');
+          this.reconnectTimer = setTimeout(() => { if (this.shouldStayConnected) this.connect(this.url); }, 3000);
+        } else this.setStatus('disconnected', 'Disconnected.');
+      };
+    } catch (err) {
+      this.setStatus('error', `Failed to open WebSocket: ${err.message}`);
+    }
+  }
+  disconnect() {
+    this.shouldStayConnected = false;
+    this.clearReconnectTimer();
+    if (this.socket) { this.socket.close(); this.socket = null; }
+    this.setStatus('disconnected', 'Disconnected by user.');
+  }
+  setAutoReconnect(enabled) { this.autoReconnect = Boolean(enabled); if (!this.autoReconnect) this.clearReconnectTimer(); }
+  clearReconnectTimer() { if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; } }
+  sendAck(eventType = 'ack') {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
+    const snap = this.signalController.getSnapshot();
+    try { this.socket.send(JSON.stringify({ type: eventType, timestamp: Date.now(), mode: snap.mode, signals: snap.states })); } catch {}
+  }
+  handleMessage(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return;
+    try {
+      const data = JSON.parse(text);
+      if (this.applyJsonCommand(data)) { if (this.onLog) this.onLog(`Applied: ${text}`); this.sendAck('ack'); }
+      else if (this.onLog) this.onLog(`Ignored unknown JSON: ${text}`);
+    } catch {
+      if (this.applyTextCommand(text)) { if (this.onLog) this.onLog(`Applied text cmd: ${text}`); this.sendAck('ack'); }
+      else if (this.onLog) this.onLog(`Unrecognized payload: ${text}`);
+    }
+  }
+  applyJsonCommand(data) {
+    if (!data || typeof data !== 'object') return false;
+    let applied = false;
+    if (typeof data.mode === 'string') {
+      const m = data.mode.toLowerCase();
+      if (m === 'auto' || m === 'manual') { this.signalController.setMode(m); applied = true; }
+    }
+    if (typeof data.phase === 'string' && this.signalController.setPhasePreset(data.phase)) applied = true;
+    if (data.direction && data.state) {
+      const d = normalizeDir(data.direction), s = normalizeState(data.state);
+      if (d && s) { this.signalController.setDirection(d, s); applied = true; }
+    }
+    const candidateMap = data.signals && typeof data.signals === 'object' ? data.signals : data;
+    const batch = {}; let count = 0;
+    Object.entries(candidateMap).forEach(([k, v]) => {
+      const d = normalizeDir(k), s = normalizeState(v);
+      if (d && s) { batch[d] = s; count++; }
+    });
+    if (count > 0) { this.signalController.setMultiple(batch); applied = true; }
+    if (typeof data.command === 'string' && this.onPlaybackCommand) {
+      const c = data.command.toLowerCase();
+      if (c === 'start' || c === 'pause' || c === 'reset') { this.onPlaybackCommand(c); applied = true; }
+    }
+    if (typeof data.spawn === 'string' && this.onAmbulanceCommand) {
+      if (data.spawn.toLowerCase() === 'ambulance') {
+        this.onAmbulanceCommand({ action: 'spawn', direction: normalizeDir(data.direction) || 'north' });
+        applied = true;
+      }
+    }
+    if (data.remove === 'ambulance' && this.onAmbulanceCommand) {
+      this.onAmbulanceCommand({ action: 'remove' });
+      applied = true;
+    }
+    if (typeof data.emergencyMode === 'string' && this.onAmbulanceCommand) {
+      const m = data.emergencyMode.toLowerCase();
+      if (m === 'normal' || m === 'emergency') { this.onAmbulanceCommand({ action: 'mode', mode: m }); applied = true; }
+    }
+    return applied;
+  }
+  applyTextCommand(text) {
+    const upper = text.toUpperCase();
+    if (upper === 'NS_GREEN' || upper === 'EW_GREEN' || upper === 'ALL_RED') return this.signalController.setPhasePreset(upper);
+    if (upper === 'AUTO' || upper === 'MANUAL') { this.signalController.setMode(upper.toLowerCase()); return true; }
+    const batch = {}; let count = 0;
+    text.split(/[,;\s]+/).forEach((part) => {
+      const [k, v] = part.split(/[:=]/);
+      const d = normalizeDir(k), s = normalizeState(v);
+      if (d && s) { batch[d] = s; count++; }
+    });
+    return count > 0 ? this.signalController.setMultiple(batch) : false;
+  }
+}
+
+// ============================================================
+// 12. DASHBOARD UI & CAMERA CONTROLS
+// ============================================================
+const DEG2RAD = Math.PI / 180;
+const RAD2DEG = 180 / Math.PI;
+
+function setupDashboardControls({ camera, orbitControls, signalController, vehicleManager, pedestrianManager, wsClient, simState, onResize }) {
+  const btnStart = document.getElementById('btn-start');
+  const btnPause = document.getElementById('btn-pause');
+  const btnReset = document.getElementById('btn-reset');
+  const statusBadge = document.getElementById('sim-status-badge');
+  const statVehicles = document.getElementById('stat-vehicles');
+  const statPedestrians = document.getElementById('stat-pedestrians');
+  const statTime = document.getElementById('stat-time');
+
+  function syncPlaybackUI() {
+    btnStart.disabled = simState.running;
+    btnPause.disabled = !simState.running;
+    statusBadge.textContent = simState.running ? 'Running' : 'Paused';
+    statusBadge.className = `badge ${simState.running ? 'badge-running' : 'badge-paused'}`;
+  }
+  btnStart.addEventListener('click', () => { simState.start(); syncPlaybackUI(); });
+  btnPause.addEventListener('click', () => { simState.pause(); syncPlaybackUI(); });
+  btnReset.addEventListener('click', () => { simState.reset(); syncPlaybackUI(); });
+  syncPlaybackUI();
+
+  const btnModeAuto = document.getElementById('btn-mode-auto');
+  const btnModeManual = document.getElementById('btn-mode-manual');
+  const lampButtons = Array.from(document.querySelectorAll('.lamp-btn'));
+  btnModeAuto.addEventListener('click', () => signalController.setMode('auto'));
+  btnModeManual.addEventListener('click', () => signalController.setMode('manual'));
+  lampButtons.forEach((btn) => btn.addEventListener('click', () => signalController.setDirection(btn.dataset.dir, btn.dataset.state)));
+  document.getElementById('btn-phase-ns').addEventListener('click', () => signalController.setPhasePreset('NS_GREEN'));
+  document.getElementById('btn-phase-ew').addEventListener('click', () => signalController.setPhasePreset('EW_GREEN'));
+  document.getElementById('btn-phase-allred').addEventListener('click', () => signalController.setPhasePreset('ALL_RED'));
+
+  const signalPhaseBadge = document.getElementById('signal-phase-badge');
+  signalController.onChange(({ mode, states, phaseLabel, transitioning }) => {
+    btnModeAuto.classList.toggle('active', mode === 'auto');
+    btnModeManual.classList.toggle('active', mode === 'manual');
+    lampButtons.forEach((btn) => btn.classList.toggle('active', states[btn.dataset.dir] === btn.dataset.state));
+    if (signalPhaseBadge && phaseLabel) {
+      signalPhaseBadge.textContent = phaseLabel;
+      signalPhaseBadge.classList.toggle('clearing', Boolean(transitioning) || phaseLabel.includes('Yellow') || phaseLabel.includes('All-Red'));
+    }
+  });
+
+  const btnEmNormal = document.getElementById('btn-em-normal');
+  const btnEmTest = document.getElementById('btn-em-test');
+  const dirPickButtons = Array.from(document.querySelectorAll('.dir-pick-btn'));
+  const btnSpawnAmbulance = document.getElementById('btn-spawn-ambulance');
+  const btnRemoveAmbulance = document.getElementById('btn-remove-ambulance');
+  const ambStatusBadge = document.getElementById('ambulance-status-badge');
+  const ambStatusText = document.getElementById('ambulance-status-text');
+  let selectedAmbulanceDir = 'north';
+
+  function syncAmbulanceUI() {
+    const status = vehicleManager.getAmbulanceStatus();
+    if (btnEmNormal) btnEmNormal.classList.toggle('active', status.mode === 'normal');
+    if (btnEmTest) btnEmTest.classList.toggle('active', status.mode === 'emergency');
+    if (ambStatusBadge) { ambStatusBadge.textContent = status.badge; ambStatusBadge.className = `badge ${status.badgeClass}`; }
+    if (ambStatusText) ambStatusText.textContent = status.detail;
+    if (btnRemoveAmbulance) btnRemoveAmbulance.disabled = !status.active;
+    if (btnSpawnAmbulance) btnSpawnAmbulance.disabled = status.active;
+  }
+
+  dirPickButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedAmbulanceDir = btn.dataset.dir || 'north';
+      dirPickButtons.forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+  btnEmNormal?.addEventListener('click', () => { vehicleManager.setEmergencyTestMode(false); syncAmbulanceUI(); });
+  btnEmTest?.addEventListener('click', () => { vehicleManager.setEmergencyTestMode(true); syncAmbulanceUI(); });
+  btnSpawnAmbulance?.addEventListener('click', () => {
+    const res = vehicleManager.spawnAmbulance(selectedAmbulanceDir);
+    syncAmbulanceUI();
+    if (!res.ok && ambStatusText) ambStatusText.textContent = res.message;
+  });
+  btnRemoveAmbulance?.addEventListener('click', () => { vehicleManager.removeAmbulance(); syncAmbulanceUI(); });
+  syncAmbulanceUI();
+
+  const sliderZoom = document.getElementById('slider-zoom');
+  const sliderRot = document.getElementById('slider-rotation');
+  const sliderAngle = document.getElementById('slider-angle');
+  const valZoom = document.getElementById('val-zoom');
+  const valRot = document.getElementById('val-rotation');
+  const valAngle = document.getElementById('val-angle');
+  const btnOverhead = document.getElementById('btn-cam-overhead');
+  const btnIso = document.getElementById('btn-cam-iso');
+  const btnStreet = document.getElementById('btn-cam-street');
+  const hudCompass = document.getElementById('hud-compass');
+
+  let updatingFromSliders = false;
+  const spherical = new THREE.Spherical();
+  const offset = new THREE.Vector3();
+
+  function setCameraSpherical(distance, azimuthDeg, tiltDeg, target = new THREE.Vector3(0, 0, 0)) {
+    updatingFromSliders = true;
+    orbitControls.target.copy(target);
+    spherical.set(distance, THREE.MathUtils.clamp(tiltDeg, 0.8, 84) * DEG2RAD, azimuthDeg * DEG2RAD);
+    offset.setFromSpherical(spherical);
+    camera.position.copy(orbitControls.target).add(offset);
+    orbitControls.update();
+    syncSlidersFromCamera();
+    updatingFromSliders = false;
+  }
+
+  function syncSlidersFromCamera() {
+    offset.copy(camera.position).sub(orbitControls.target);
+    spherical.setFromVector3(offset);
+    const dist = Math.round(THREE.MathUtils.clamp(spherical.radius, 25, 125));
+    const yaw = Math.round(spherical.theta * RAD2DEG);
+    const tilt = Math.round(THREE.MathUtils.clamp(spherical.phi * RAD2DEG, 1, 80));
+    sliderZoom.value = String(dist); valZoom.textContent = `${dist}m`;
+    sliderRot.value = String(yaw); valRot.textContent = `${yaw}°`;
+    sliderAngle.value = String(tilt); valAngle.textContent = `${tilt}°`;
+    if (hudCompass) hudCompass.style.transform = `rotate(${yaw}deg)`;
+  }
+
+  function highlightPreset(activeBtn) {
+    [btnOverhead, btnIso, btnStreet].forEach((b) => {
+      b.classList.toggle('btn-primary', b === activeBtn);
+      b.classList.toggle('btn-secondary', b !== activeBtn);
+    });
+  }
+
+  const applyOverheadPreset = () => { setCameraSpherical(62, 0, 1); highlightPreset(btnOverhead); };
+  btnOverhead.addEventListener('click', applyOverheadPreset);
+  btnIso.addEventListener('click', () => { setCameraSpherical(76, 38, 48); highlightPreset(btnIso); });
+  btnStreet.addEventListener('click', () => { setCameraSpherical(42, -32, 68); highlightPreset(btnStreet); });
+  document.getElementById('btn-cam-reset').addEventListener('click', applyOverheadPreset);
+
+  const onSliderChange = () => {
+    highlightPreset(null);
+    setCameraSpherical(Number(sliderZoom.value), Number(sliderRot.value), Number(sliderAngle.value), orbitControls.target.clone());
+  };
+  sliderZoom.addEventListener('input', onSliderChange);
+  sliderRot.addEventListener('input', onSliderChange);
+  sliderAngle.addEventListener('input', onSliderChange);
+  orbitControls.addEventListener('change', () => { if (!updatingFromSliders) syncSlidersFromCamera(); });
+  applyOverheadPreset();
+
+  const tabVehicles = document.getElementById('tab-vehicles');
+  const tabPedestrians = document.getElementById('tab-pedestrians');
+  const panelVehicles = document.getElementById('density-vehicles-panel');
+  const panelPedestrians = document.getElementById('density-pedestrians-panel');
+  tabVehicles.addEventListener('click', () => {
+    tabVehicles.classList.add('active'); tabPedestrians.classList.remove('active');
+    panelVehicles.classList.remove('hidden'); panelPedestrians.classList.add('hidden');
+  });
+  tabPedestrians.addEventListener('click', () => {
+    tabPedestrians.classList.add('active'); tabVehicles.classList.remove('active');
+    panelPedestrians.classList.remove('hidden'); panelVehicles.classList.add('hidden');
+  });
+
+  document.querySelectorAll('.density-veh').forEach((input) => {
+    const dir = input.dataset.dir, label = document.getElementById(`val-veh-${dir}`);
+    input.addEventListener('input', () => { const val = Number(input.value); label.textContent = `${val}%`; vehicleManager.setDensity(dir, val); });
+  });
+  document.querySelectorAll('.density-ped').forEach((input) => {
+    const dir = input.dataset.dir, label = document.getElementById(`val-ped-${dir}`);
+    input.addEventListener('input', () => { const val = Number(input.value); label.textContent = `${val}%`; pedestrianManager.setDensity(dir, val); });
+  });
+
+  function setAllDensities(vehVal, pedVal) {
+    DIRECTIONS.forEach((dir) => {
+      document.getElementById(`veh-${dir}`).value = String(vehVal);
+      document.getElementById(`val-veh-${dir}`).textContent = `${vehVal}%`;
+      vehicleManager.setDensity(dir, vehVal);
+      document.getElementById(`ped-${dir}`).value = String(pedVal);
+      document.getElementById(`val-ped-${dir}`).textContent = `${pedVal}%`;
+      pedestrianManager.setDensity(dir, pedVal);
+    });
+  }
+  document.getElementById('btn-density-low').addEventListener('click', () => setAllDensities(25, 20));
+  document.getElementById('btn-density-med').addEventListener('click', () => setAllDensities(55, 40));
+  document.getElementById('btn-density-high').addEventListener('click', () => setAllDensities(90, 75));
+
+  const wsUrlInput = document.getElementById('ws-url');
+  const btnWsConnect = document.getElementById('btn-ws-connect');
+  const wsAutoReconnect = document.getElementById('ws-autoreconnect');
+  const wsBadge = document.getElementById('ws-status-badge');
+  const wsLog = document.getElementById('ws-log');
+
+  wsClient.onStatusChange = (status) => {
+    const map = {
+      disconnected: { label: 'Disconnected', cls: 'badge-offline', btn: 'Connect', btnCls: 'btn-primary' },
+      connecting: { label: 'Connecting', cls: 'badge-connecting', btn: 'Cancel', btnCls: 'btn-secondary' },
+      connected: { label: 'Connected', cls: 'badge-connected', btn: 'Disconnect', btnCls: 'btn-danger' },
+      error: { label: 'Error', cls: 'badge-error', btn: 'Reconnect', btnCls: 'btn-primary' }
+    };
+    const cfg = map[status] || map.disconnected;
+    wsBadge.textContent = cfg.label; wsBadge.className = `badge ${cfg.cls}`;
+    btnWsConnect.textContent = cfg.btn; btnWsConnect.className = `btn ${cfg.btnCls} btn-sm`;
+  };
+  wsClient.onLog = (msg) => {
+    const time = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    wsLog.textContent = `[${time}] ${msg}`;
+  };
+  btnWsConnect.addEventListener('click', () => {
+    if (wsClient.status === 'connected' || wsClient.status === 'connecting') wsClient.disconnect();
+    else wsClient.connect(wsUrlInput.value);
+  });
+  wsAutoReconnect.addEventListener('change', () => wsClient.setAutoReconnect(wsAutoReconnect.checked));
+
+  const cameraToast = document.getElementById('camera-mode-toast');
+  let toastTimeout = null;
+  function setCameraTestingMode(enabled, syncFs = true) {
+    document.body.classList.toggle('camera-testing-mode', enabled);
+    if (enabled) {
+      cameraToast.classList.add('visible');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => cameraToast.classList.remove('visible'), 2600);
+      if (syncFs && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    } else {
+      cameraToast.classList.remove('visible');
+      clearTimeout(toastTimeout);
+      if (syncFs && document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+    requestAnimationFrame(() => onResize());
+  }
+
+  document.getElementById('btn-camera-mode').addEventListener('click', () => {
+    setCameraTestingMode(!document.body.classList.contains('camera-testing-mode'), true);
+  });
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && document.body.classList.contains('camera-testing-mode')) setCameraTestingMode(false, false);
+    else requestAnimationFrame(() => onResize());
+  });
+
+  window.addEventListener('keydown', (e) => {
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.code === 'Space') { e.preventDefault(); if (simState.running) simState.pause(); else simState.start(); syncPlaybackUI(); }
+    else if (e.key === 'r' || e.key === 'R') { simState.reset(); syncPlaybackUI(); }
+    else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); setCameraTestingMode(!document.body.classList.contains('camera-testing-mode'), true); }
+    else if (e.key === 'Escape' && document.body.classList.contains('camera-testing-mode')) setCameraTestingMode(false, true);
+  });
+
+  function updateStats(elapsedSec) {
+    statVehicles.textContent = String(vehicleManager.getCount());
+    statPedestrians.textContent = String(pedestrianManager.getCount());
+    const mins = Math.floor(elapsedSec / 60), secs = Math.floor(elapsedSec % 60);
+    statTime.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    syncAmbulanceUI();
+  }
+
+  return { syncPlaybackUI, syncAmbulanceUI, updateStats, setCameraTestingMode, applyOverheadPreset };
+}
+
+// ============================================================
+// 13. BOOTSTRAP
+// ============================================================
+function init() {
+  const mount = document.getElementById('canvas-mount');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xbad4ed);
+  scene.fog = new THREE.Fog(0xbad4ed, 120, 245);
+
+  const width = mount.clientWidth || window.innerWidth;
+  const height = mount.clientHeight || window.innerHeight;
+  const camera = new THREE.PerspectiveCamera(44, width / height, 0.5, 420);
+  camera.position.set(0, 62, 1.1);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(width, height);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
+  mount.appendChild(renderer.domElement);
+
+  const orbitControls = new OrbitControls(camera, renderer.domElement);
+  orbitControls.enableDamping = true;
+  orbitControls.dampingFactor = 0.08;
+  orbitControls.minDistance = 24;
+  orbitControls.maxDistance = 130;
+  orbitControls.minPolarAngle = 0.012;
+  orbitControls.maxPolarAngle = Math.PI * 0.47;
+  orbitControls.target.set(0, 0, 0);
+
+  const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x475569, 0.85);
+  hemiLight.position.set(0, 80, 0);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.85);
+  sunLight.position.set(46, 82, 36);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.camera.near = 15;
+  sunLight.shadow.camera.far = 210;
+  const s = 64;
+  sunLight.shadow.camera.left = -s; sunLight.shadow.camera.right = s;
+  sunLight.shadow.camera.top = s; sunLight.shadow.camera.bottom = -s;
+  sunLight.shadow.bias = -0.0005;
+  scene.add(sunLight);
+
+  const fillLight = new THREE.DirectionalLight(0xc7d2fe, 0.42);
+  fillLight.position.set(-45, 40, -35);
+  scene.add(fillLight);
+
+  buildEnvironment(scene);
+  buildCityBuildings(scene);
+  const trafficLightMeshes = buildTrafficLights(scene);
+
+  const roadNetwork = buildRoadNetwork();
+  const signalController = new TrafficSignalController();
+  const vehicleManager = new VehicleManager(scene, roadNetwork, signalController);
+  const pedestrianManager = new PedestrianManager(scene, roadNetwork, signalController);
+
+  signalController.onChange(({ states }) => {
+    Object.entries(states).forEach(([dir, state]) => {
+      if (trafficLightMeshes[dir]) trafficLightMeshes[dir].setState(state);
+    });
+  });
+
+  vehicleManager.seedInitialTraffic();
+  pedestrianManager.seedInitialPedestrians();
+
+  let uiHandles = null;
+  const simState = {
+    running: true,
+    elapsed: 0,
+    start() { this.running = true; if (uiHandles) uiHandles.syncPlaybackUI(); },
+    pause() { this.running = false; if (uiHandles) uiHandles.syncPlaybackUI(); },
+    reset() {
+      this.elapsed = 0;
+      signalController.reset();
+      vehicleManager.reset();
+      pedestrianManager.reset();
+      if (uiHandles) { uiHandles.syncPlaybackUI(); uiHandles.updateStats(0); }
+    }
+  };
+
+  const wsClient = new ArduinoWebSocketClient({
+    signalController,
+    onPlaybackCommand: (cmd) => {
+      if (cmd === 'start') simState.start();
+      else if (cmd === 'pause') simState.pause();
+      else if (cmd === 'reset') simState.reset();
+    },
+    onAmbulanceCommand: (req) => {
+      if (req.action === 'spawn') vehicleManager.spawnAmbulance(req.direction);
+      else if (req.action === 'remove') vehicleManager.removeAmbulance();
+      else if (req.action === 'mode') vehicleManager.setEmergencyTestMode(req.mode === 'emergency');
+      if (uiHandles) uiHandles.syncAmbulanceUI();
+    }
+  });
+
+  const handleResize = () => {
+    const w = mount.clientWidth || window.innerWidth;
+    const h = mount.clientHeight || window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  };
+  window.addEventListener('resize', handleResize);
+
+  uiHandles = setupDashboardControls({
+    camera, orbitControls, signalController, vehicleManager, pedestrianManager, wsClient, simState, onResize: handleResize
+  });
+
+  window.trafficSim = {
+    signals: signalController,
+    ws: wsClient,
+    vehicles: vehicleManager,
+    pedestrians: pedestrianManager,
+    start: () => simState.start(),
+    pause: () => simState.pause(),
+    reset: () => simState.reset(),
+    spawnAmbulance: (dir = 'north') => { const r = vehicleManager.spawnAmbulance(dir); if (uiHandles) uiHandles.syncAmbulanceUI(); return r; },
+    removeAmbulance: () => { const r = vehicleManager.removeAmbulance(); if (uiHandles) uiHandles.syncAmbulanceUI(); return r; },
+    setEmergencyTestMode: (en) => { vehicleManager.setEmergencyTestMode(en); if (uiHandles) uiHandles.syncAmbulanceUI(); },
+    setCameraMode: (enabled) => uiHandles.setCameraTestingMode(enabled, true),
+    overheadView: () => uiHandles.applyOverheadPreset()
+  };
+
+  let lastTime = performance.now(), statsAccum = 0;
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(Math.max((now - lastTime) / 1000, 0.001), 0.05);
+    lastTime = now;
+    if (simState.running) {
+      simState.elapsed += dt;
+      signalController.update(dt, {
+        pedestriansCrossingAxis: (axis) => pedestrianManager.hasPedestriansCrossingAxis(axis),
+        vehiclesInBoxOnAxis: (axis) => vehicleManager.hasVehiclesInBoxOnAxis(axis)
+      });
+      vehicleManager.update(dt, pedestrianManager.getActivePedestrians());
+      pedestrianManager.update(dt, vehicleManager.getActiveVehicles());
+    }
+    statsAccum += dt;
+    if (statsAccum >= 0.2) { statsAccum = 0; uiHandles.updateStats(simState.elapsed); }
+    orbitControls.update();
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+}
+
+try {
+  init();
+} catch (err) {
+  const el = document.getElementById('load-error');
+  const msg = document.getElementById('load-error-msg');
+  if (el && msg) {
+    msg.textContent = `Error starting simulation: ${err.message}`;
+    el.classList.add('visible');
+  }
+}
+  </script>
+</body>
+</html>
