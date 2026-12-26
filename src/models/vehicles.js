@@ -40,8 +40,16 @@ const CAR_PALETTE = [
   0x15803d, // forest green
   0x7c3aed, // deep indigo
   0xf8fafc, // polar white
-  0x991b1b  // burgundy
+  0x991b1b, // burgundy
+  0x1e293b, // obsidian black
+  0xca8a04, // taxi yellow
+  0x0369a1, // ocean blue
+  0x78716c, // champagne gray
+  0xea580c, // copper orange
+  0x3f6212  // olive metallic
 ];
+
+const BUS_PALETTE = [0xf59e0b, 0x2563eb, 0xdc2626, 0x059669, 0x0284c7, 0x475569];
 
 const TRUCK_CARGO_COLORS = [0xf1f5f9, 0xdbeafe, 0xfef3c7, 0xe2e8f0, 0xd1fae5];
 
@@ -283,7 +291,7 @@ function createBus() {
   const wheelR = 0.48;
 
   const busBodyMat = new THREE.MeshStandardMaterial({
-    color: 0xf59e0b, // crisp city transit amber-yellow
+    color: BUS_PALETTE[Math.floor(Math.random() * BUS_PALETTE.length)],
     roughness: 0.35,
     metalness: 0.22
   });

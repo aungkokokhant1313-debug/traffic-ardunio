@@ -22,6 +22,18 @@ const VEHICLE_SPECS = [
   { type: 'ambulance', weight: 0.0, maxSpeed: 11.0, accel: 4.2, decel: 7.6 }
 ];
 
+// Balanced 7-class spawn weights used ONLY during synthetic Dataset Generator mode
+// so YOLO learns car, truck, bus, motorcycle, ambulance, and police car evenly.
+const DATASET_VEHICLE_SPECS = [
+  { type: 'car', weight: 0.24, maxSpeed: 10.8, accel: 4.0, decel: 7.5 },
+  { type: 'suv', weight: 0.12, maxSpeed: 10.3, accel: 3.8, decel: 7.2 },
+  { type: 'truck', weight: 0.16, maxSpeed: 8.5, accel: 2.8, decel: 6.0 },
+  { type: 'bus', weight: 0.14, maxSpeed: 8.6, accel: 2.9, decel: 6.0 },
+  { type: 'motorcycle', weight: 0.14, maxSpeed: 11.6, accel: 4.6, decel: 8.2 },
+  { type: 'ambulance', weight: 0.10, maxSpeed: 11.0, accel: 4.2, decel: 7.6 },
+  { type: 'police', weight: 0.10, maxSpeed: 10.8, accel: 4.0, decel: 7.5 }
+];
+
 const SPEC_BY_TYPE = Object.fromEntries(VEHICLE_SPECS.map((s) => [s.type, s]));
 
 // Actual vehicle lengths used for space-aware spawning & safe following calculations
@@ -38,8 +50,9 @@ const APPROX_LENGTH_BY_TYPE = {
 const MIN_STANDSTILL_GAP = 2.5; // meters between bumpers at standstill
 const TIME_HEADWAY = 0.95;      // seconds dynamic following gap
 
-function pickOrdinarySpec() {
-  const pool = VEHICLE_SPECS.filter((s) => s.weight > 0);
+function pickOrdinarySpec(useDatasetBalance = false) {
+  const source = useDatasetBalance ? DATASET_VEHICLE_SPECS : VEHICLE_SPECS;
+  const pool = source.filter((s) => s.weight > 0);
   const total = pool.reduce((sum, s) => sum + s.weight, 0);
   let r = Math.random() * total;
   for (const spec of pool) {
@@ -99,6 +112,7 @@ export class VehicleManager {
     // Active test ambulance state
     this.activeAmbulance = null;
     this.emergencyTestMode = false; // false = Normal Mode, true = Emergency Test Mode
+    this.datasetSpawningMode = false; // true ONLY while Dataset Generator is running
     this.lastAmbulanceNotice = 'No active ambulance';
 
     this.density = {
@@ -120,6 +134,10 @@ export class VehicleManager {
     if (this.density[direction] !== undefined) {
       this.density[direction] = Math.max(0, Math.min(100, Number(value) || 0));
     }
+  }
+
+  setDatasetSpawningMode(enabled) {
+    this.datasetSpawningMode = Boolean(enabled);
   }
 
   setEmergencyTestMode(enabled) {
@@ -305,7 +323,7 @@ export class VehicleManager {
       const count = Math.max(1, Math.min(3, Math.round(d / 32)));
       let cursorS = 10;
       for (let i = 0; i < count; i++) {
-        const spec = pickOrdinarySpec();
+        const spec = pickOrdinarySpec(this.datasetSpawningMode);
         const len = APPROX_LENGTH_BY_TYPE[spec.type] || 4.5;
         if (cursorS + len * 0.5 >= 58) break; // keep well behind stop line (63.6m)
         const v = this.spawnVehicleOnLane(dir, spec.type, cursorS);
@@ -354,7 +372,7 @@ export class VehicleManager {
   spawnVehicleOnLane(approach, forcedType = null, startS = 0, ignoreSoftQueueCap = false) {
     const spec = forcedType && SPEC_BY_TYPE[forcedType]
       ? SPEC_BY_TYPE[forcedType]
-      : pickOrdinarySpec();
+      : pickOrdinarySpec(this.datasetSpawningMode);
     const approxLen = APPROX_LENGTH_BY_TYPE[spec.type] || 4.5;
 
     if (!this.hasEntrySpace(approach, approxLen, startS, ignoreSoftQueueCap)) {

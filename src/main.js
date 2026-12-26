@@ -10,6 +10,8 @@ import { VehicleManager } from './simulation/vehicleManager.js';
 import { PedestrianManager } from './simulation/pedestrianManager.js';
 import { ArduinoWebSocketClient } from './network/websocketClient.js';
 import { setupDashboardControls } from './ui/controls.js';
+import { computeFrameAnnotations, drawAnnotationOverlay } from './dataset/annotator.js';
+import { DatasetGenerator } from './dataset/datasetGenerator.js';
 
 function init() {
   const mount = document.getElementById('canvas-mount');
@@ -74,8 +76,12 @@ function init() {
 
   // --- World Geometry & Models ---
   buildEnvironment(scene);
-  buildCityBuildings(scene);
+  const cityBuildingsGroup = buildCityBuildings(scene);
   const trafficLightMeshes = buildTrafficLights(scene);
+  const staticOccluders = [
+    cityBuildingsGroup,
+    ...Object.values(trafficLightMeshes).map((tl) => tl.group)
+  ];
 
   // --- Simulation Systems ---
   const roadNetwork = buildRoadNetwork();
@@ -137,6 +143,23 @@ function init() {
     }
   });
 
+  // --- Synthetic YOLO Dataset Generator ---
+  const labelPreviewCanvas = document.getElementById('label-preview-canvas');
+  const labelPreviewCtx = labelPreviewCanvas ? labelPreviewCanvas.getContext('2d') : null;
+  let showLabelPreview = false;
+
+  const datasetGenerator = new DatasetGenerator({
+    scene,
+    renderer,
+    camera,
+    orbitControls,
+    lights: { sunLight, hemiLight, fillLight },
+    staticOccluders,
+    signalController,
+    vehicleManager,
+    pedestrianManager
+  });
+
   // --- Resize Handler ---
   const handleResize = () => {
     const w = mount.clientWidth || window.innerWidth;
@@ -144,7 +167,12 @@ function init() {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    if (labelPreviewCanvas) {
+      labelPreviewCanvas.width = w;
+      labelPreviewCanvas.height = h;
+    }
   };
+  handleResize();
   window.addEventListener('resize', handleResize);
 
   // --- Dashboard UI ---
@@ -155,8 +183,18 @@ function init() {
     vehicleManager,
     pedestrianManager,
     wsClient,
+    datasetGenerator,
     simState,
-    onResize: handleResize
+    onResize: handleResize,
+    onToggleLabelPreview: (enabled) => {
+      showLabelPreview = Boolean(enabled);
+      if (labelPreviewCanvas) {
+        labelPreviewCanvas.classList.toggle('hidden', !showLabelPreview);
+        if (!showLabelPreview && labelPreviewCtx) {
+          labelPreviewCtx.clearRect(0, 0, labelPreviewCanvas.width, labelPreviewCanvas.height);
+        }
+      }
+    }
   });
 
   // Expose clean integration hook on window for testing or external automation
@@ -165,6 +203,17 @@ function init() {
     ws: wsClient,
     vehicles: vehicleManager,
     pedestrians: pedestrianManager,
+    dataset: datasetGenerator,
+    getLiveAnnotations: (w = mount.clientWidth, h = mount.clientHeight) =>
+      computeFrameAnnotations({
+        camera,
+        vehicles: vehicleManager.getActiveVehicles(),
+        pedestrians: pedestrianManager.getActivePedestrians(),
+        staticOccluders,
+        imgWidth: w,
+        imgHeight: h,
+        checkOcclusion: true
+      }),
     start: () => simState.start(),
     pause: () => simState.pause(),
     reset: () => simState.reset(),
@@ -198,7 +247,7 @@ function init() {
     // Clamp dt so tab switches never cause physics jumps or vehicle overlaps
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
 
-    if (simState.running) {
+    if (simState.running && !datasetGenerator.isGenerating) {
       simState.elapsed += dt;
       signalController.update(dt, {
         pedestriansCrossingAxis: (axis) => pedestrianManager.hasPedestriansCrossingAxis(axis),
@@ -218,6 +267,19 @@ function init() {
 
     orbitControls.update();
     renderer.render(scene, camera);
+
+    if (showLabelPreview && labelPreviewCanvas && labelPreviewCtx && !document.body.classList.contains('camera-testing-mode')) {
+      const liveBoxes = computeFrameAnnotations({
+        camera,
+        vehicles: vehicleManager.getActiveVehicles(),
+        pedestrians: pedestrianManager.getActivePedestrians(),
+        staticOccluders,
+        imgWidth: labelPreviewCanvas.width,
+        imgHeight: labelPreviewCanvas.height,
+        checkOcclusion: true
+      });
+      drawAnnotationOverlay(labelPreviewCtx, liveBoxes, labelPreviewCanvas.width, labelPreviewCanvas.height);
+    }
   }
 
   requestAnimationFrame(animate);

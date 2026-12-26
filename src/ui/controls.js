@@ -15,8 +15,10 @@ export function setupDashboardControls({
   vehicleManager,
   pedestrianManager,
   wsClient,
+  datasetGenerator,
   simState,
-  onResize
+  onResize,
+  onToggleLabelPreview
 }) {
   // --- Playback Controls ---
   const btnStart = document.getElementById('btn-start');
@@ -366,6 +368,103 @@ export function setupDashboardControls({
 
   wsAutoReconnect.addEventListener('change', () => {
     wsClient.setAutoReconnect(wsAutoReconnect.checked);
+  });
+
+  // --- Synthetic YOLO Dataset Generator Controls ---
+  const dsCountInput = document.getElementById('dataset-count');
+  const btnGenStart = document.getElementById('btn-gen-start');
+  const btnGenStop = document.getElementById('btn-gen-stop');
+  const btnPreviewLabels = document.getElementById('btn-preview-labels');
+  const btnExportDataset = document.getElementById('btn-export-dataset');
+  const dsStatusBadge = document.getElementById('dataset-status-badge');
+  const dsProgressFill = document.getElementById('dataset-progress-fill');
+  const dsProgressText = document.getElementById('dataset-progress-text');
+  const dsSplitText = document.getElementById('dataset-split-text');
+  const dsLog = document.getElementById('dataset-log');
+
+  let previewLabelsEnabled = false;
+
+  function syncDatasetUI(summary) {
+    if (!summary) return;
+    const pct = summary.targetCount > 0
+      ? Math.min(100, Math.round((summary.generatedCount / summary.targetCount) * 100))
+      : 0;
+
+    if (dsProgressFill) dsProgressFill.style.width = `${pct}%`;
+    if (dsProgressText) dsProgressText.textContent = `${summary.generatedCount} / ${summary.targetCount} images`;
+    if (dsSplitText) {
+      const sc = summary.splitCounts;
+      dsSplitText.textContent = summary.currentSplit
+        ? `Run: ${summary.currentSplit.toUpperCase()} (${sc.train}/${sc.val}/${sc.test})`
+        : `T:${sc.train} · V:${sc.val} · Te:${sc.test}`;
+    }
+
+    for (let i = 0; i < 7; i++) {
+      const el = document.getElementById(`cnt-cls-${i}`);
+      if (el) el.textContent = String(summary.classCounts[i] || 0);
+    }
+
+    if (btnGenStart) btnGenStart.disabled = summary.isGenerating;
+    if (btnGenStop) btnGenStop.disabled = !summary.isGenerating;
+    if (dsCountInput) dsCountInput.disabled = summary.isGenerating;
+    if (btnExportDataset) btnExportDataset.disabled = summary.isGenerating || !summary.hasExportableData;
+
+    if (dsStatusBadge) {
+      if (summary.isGenerating) {
+        dsStatusBadge.textContent = `Generating (${summary.currentSplit || '...'})`;
+        dsStatusBadge.className = 'badge badge-connecting';
+      } else if (summary.hasExportableData) {
+        dsStatusBadge.textContent = 'Ready to Export';
+        dsStatusBadge.className = 'badge badge-running';
+      } else {
+        dsStatusBadge.textContent = 'Ready';
+        dsStatusBadge.className = 'badge badge-offline';
+      }
+    }
+  }
+
+  if (datasetGenerator) {
+    datasetGenerator.onProgress = (summary) => syncDatasetUI(summary);
+    datasetGenerator.onStateChange = (summary) => {
+      syncDatasetUI(summary);
+      if (!summary.isGenerating && summary.generatedCount > 0 && dsLog) {
+        dsLog.textContent = `Captured ${summary.generatedCount} images (${summary.totalBoxes} boxes) across separate train/val/test runs. Ready to export ZIP.`;
+      }
+    };
+
+    btnGenStart?.addEventListener('click', () => {
+      const count = Math.max(10, Math.min(5000, Number(dsCountInput?.value) || 1000));
+      if (dsCountInput) dsCountInput.value = String(count);
+      if (dsLog) dsLog.textContent = `Generating ${count} synthetic 1280×960 frames across 3 separate simulation runs...`;
+      datasetGenerator.start(count);
+    });
+
+    btnGenStop?.addEventListener('click', () => {
+      datasetGenerator.stop();
+      if (dsLog) dsLog.textContent = 'Stopping after current frame...';
+    });
+
+    btnExportDataset?.addEventListener('click', () => {
+      const res = datasetGenerator.exportZip('trafficsim_yolo_dataset.zip');
+      if (dsLog) {
+        if (res.ok) {
+          const mb = (res.sizeBytes / (1024 * 1024)).toFixed(2);
+          dsLog.textContent = `Exported ${res.filename} (${res.fileCount} files, ${mb} MB) with data.yaml & YOLO labels.`;
+        } else {
+          dsLog.textContent = res.message;
+        }
+      }
+    });
+
+    syncDatasetUI(datasetGenerator.getSummary());
+  }
+
+  btnPreviewLabels?.addEventListener('click', () => {
+    previewLabelsEnabled = !previewLabelsEnabled;
+    btnPreviewLabels.classList.toggle('btn-accent', previewLabelsEnabled);
+    btnPreviewLabels.classList.toggle('btn-secondary', !previewLabelsEnabled);
+    btnPreviewLabels.textContent = previewLabelsEnabled ? 'Hide Labels' : 'Preview Labels';
+    if (onToggleLabelPreview) onToggleLabelPreview(previewLabelsEnabled);
   });
 
   // --- Fullscreen Camera-Testing Mode (Hides ALL dashboard chrome) ---
